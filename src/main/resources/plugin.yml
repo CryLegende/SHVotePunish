@@ -7,7 +7,7 @@ description: Un système de sanction par vote communautaire.
 # Dépendance obligatoire à Vault
 depend:
   - Vault
-# SHNetwork est facultatif : sans lui, chaque serveur garde ses votes et ses listes comme avant.
+# SHNetwork est facultatif : sans lui, chaque serveur garde ses votes et ses listes.
 softdepend:
   - SHLogs
   - SHNetwork
