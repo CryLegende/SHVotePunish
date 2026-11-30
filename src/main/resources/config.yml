@@ -171,7 +171,7 @@ blacklisted_players:
   - "Steve"
   - "Alex"
 
-# Mode réseau, avec SHNetwork (sans lui, chaque serveur garde ses votes et ses fichiers comme avant).
+# Mode réseau, avec SHNetwork (sans lui, chaque serveur garde ses votes et ses fichiers).
 # Le vote contre un joueur est porté par le serveur où il se trouve au lancement : il compte les votes des joueurs de
 # tous les serveurs, applique les immunités avec les vraies permissions du joueur et lance la sanction. Les autres
 # serveurs affichent les mêmes annonces et les mêmes menus, et envoient les votes de leurs joueurs au serveur porteur.
