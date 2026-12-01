@@ -1,7 +1,9 @@
 package org.Cry_Legende.sHVotePunish.managers;
 
+import org.Cry_Legende.sHVotePunish.NomsJeu;
 import org.Cry_Legende.sHVotePunish.SHVotePunish;
 import org.bukkit.ChatColor;
+import org.bukkit.Material;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.FileConfiguration;
@@ -9,8 +11,6 @@ import org.bukkit.configuration.file.YamlConfiguration;
 
 import java.io.File;
 import java.io.IOException;
-import java.io.InputStream;
-import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
@@ -40,16 +40,18 @@ public class ConfigManager {
 
     // Confirmation Menu
     private volatile String confirmationMenuTitle;
-    private volatile String confirmItemMaterial;
+    private volatile Material confirmItemMaterial;
     private volatile String confirmItemName;
     private volatile List<String> confirmItemLore;
-    private volatile String cancelItemMaterial;
+    private volatile Material cancelItemMaterial;
     private volatile String cancelItemName;
     private volatile List<String> cancelItemLore;
 
     // Vote Menu
     private volatile String voteMenuTitle;
     private volatile List<String> voteMenuPlayerHeadLore;
+    private volatile Material voteItemMaterial;
+    private volatile Material votedItemMaterial;
 
     // Discord
     private volatile boolean webhookEnabled;
@@ -102,28 +104,14 @@ public class ConfigManager {
     }
 
     public void loadConfig() {
-        plugin.saveDefaultConfig();
-        plugin.reloadConfig();
-        this.config = plugin.getConfig();
+        this.config = plugin.loadSettings();
         migrateMessages();
-        this.messages = withDefaults(YamlConfiguration.loadConfiguration(messagesFile()));
+        this.messages = plugin.loadYaml("messages.yml");
         loadValues();
     }
 
     private File messagesFile() {
         return new File(plugin.getDataFolder(), "messages.yml");
-    }
-
-    /** Ajoute au fichier lu les textes livrés avec le plugin, pour les clés qu'il n'a pas. */
-    private YamlConfiguration withDefaults(YamlConfiguration yaml) {
-        try (InputStream in = plugin.getResource("messages.yml")) {
-            if (in != null) {
-                yaml.setDefaults(YamlConfiguration.loadConfiguration(new InputStreamReader(in, StandardCharsets.UTF_8)));
-            }
-        } catch (IOException e) {
-            plugin.getLogger().warning("Textes de messages.yml livrés avec le plugin illisibles : " + e.getMessage());
-        }
-        return yaml;
     }
 
     /**
@@ -204,9 +192,8 @@ public class ConfigManager {
         } catch (IOException | InvalidConfigurationException e) {
             return new String[]{name, String.valueOf(e.getMessage()).replace("&", "").replaceAll("\\s+", " ").trim()};
         }
-        plugin.reloadConfig();
-        this.config = plugin.getConfig();
-        this.messages = withDefaults(newMessages);
+        this.config = plugin.loadSettings();
+        this.messages = plugin.loadYaml("messages.yml");
         loadValues();
         return null;
     }
@@ -238,16 +225,18 @@ public class ConfigManager {
 
         // Confirmation Menu
         confirmationMenuTitle = translateColors(config.getString("confirmation_menu.title", "&cConfirmer la sanction pour {player}"));
-        confirmItemMaterial = config.getString("confirmation_menu.confirm_item.material", "GREEN_STAINED_GLASS_PANE");
+        confirmItemMaterial = material("confirmation_menu.confirm_item.material", Material.GREEN_STAINED_GLASS_PANE);
         confirmItemName = translateColors(config.getString("confirmation_menu.confirm_item.name", "&a&lVALIDER"));
         confirmItemLore = translateColors(config.getStringList("confirmation_menu.confirm_item.lore"));
-        cancelItemMaterial = config.getString("confirmation_menu.cancel_item.material", "RED_STAINED_GLASS_PANE");
+        cancelItemMaterial = material("confirmation_menu.cancel_item.material", Material.RED_STAINED_GLASS_PANE);
         cancelItemName = translateColors(config.getString("confirmation_menu.cancel_item.name", "&c&lANNULER"));
         cancelItemLore = translateColors(config.getStringList("confirmation_menu.cancel_item.lore"));
 
         // Vote Menu
         voteMenuTitle = translateColors(config.getString("vote_menu.title", "&lVote pour sanctionner {player}"));
         voteMenuPlayerHeadLore = translateColors(config.getStringList("vote_menu.player_head_lore"));
+        voteItemMaterial = material("vote_menu.vote_item.material", Material.GREEN_STAINED_GLASS_PANE);
+        votedItemMaterial = material("vote_menu.voted_item.material", Material.LIME_DYE);
 
         // Discord
         webhookEnabled = config.getBoolean("discord_webhook.enabled");
@@ -264,7 +253,7 @@ public class ConfigManager {
         webhookEmbedFooter = config.getString("discord_webhook.content.embeds.0.footer.text", "SHVotePunish");
 
         // Messages
-        prefix = translateColors(messages.getString("prefix", ""));
+        prefix = translateColors(messages.getString("prefix"));
         playerNotFound = prefix + translateColors(messages.getString("player_not_found"));
         noPermission = prefix + translateColors(messages.getString("no_permission"));
         cannotPunishSelf = prefix + translateColors(messages.getString("cannot_punish_self"));
@@ -294,6 +283,35 @@ public class ConfigManager {
         permBypass = config.getString("permissions.bypass", "shvotepunish.bypass");
         permAdmin = config.getString("permissions.admin", "shvotepunish.admin");
         permEligibilityBypass = config.getString("permissions.eligibility_bypass", "thesearch.search.*");
+    }
+
+    /** Matériau lu dans config.yml (nom du jeu ou ancien nom), celui donné si l'option manque ou est inconnue. */
+    private Material material(String path, Material fallback) {
+        Material found = NomsJeu.materiau(config.getString(path), plugin.getLogger(), "config.yml, " + path);
+        return found != null ? found : fallback;
+    }
+
+    /** Bouton de vote du menu de vote. */
+    public Material getVoteItemMaterial() {
+        return voteItemMaterial;
+    }
+
+    /** Bouton « vous avez voté » du menu de vote. */
+    public Material getVotedItemMaterial() {
+        return votedItemMaterial;
+    }
+
+    /** Texte de config.yml avec ses couleurs, {player} remplacé (menus). */
+    public String menuText(String path, String def, String player) {
+        String text = config.getString(path);
+        return translateColors(text == null ? def : text).replace("{player}", player);
+    }
+
+    /** Lignes de config.yml avec leurs couleurs, {player} remplacé (menus). */
+    public List<String> menuLines(String path, String player) {
+        return translateColors(config.getStringList(path)).stream()
+            .map(line -> line.replace("{player}", player))
+            .collect(Collectors.toList());
     }
 
     private String translateColors(String text) {
@@ -337,7 +355,7 @@ public class ConfigManager {
         return confirmationMenuTitle;
     }
 
-    public String getConfirmItemMaterial() {
+    public Material getConfirmItemMaterial() {
         return confirmItemMaterial;
     }
 
@@ -349,7 +367,7 @@ public class ConfigManager {
         return confirmItemLore;
     }
 
-    public String getCancelItemMaterial() {
+    public Material getCancelItemMaterial() {
         return cancelItemMaterial;
     }
 

@@ -296,6 +296,15 @@ public class VoteManager {
         }
     }
 
+    /** Date au format de config.yml, ou au format {@code fallback} si celui de config.yml est illisible. */
+    private static String formatDate(String pattern, String fallback, Date date) {
+        try {
+            return new SimpleDateFormat(pattern).format(date);
+        } catch (IllegalArgumentException e) {
+            return new SimpleDateFormat(fallback).format(date);
+        }
+    }
+
     private void sendDiscordWebhook(ActiveVote vote) {
         ConfigManager cfg = plugin.getConfigManager();
         if (cfg.getWebhookUrl() == null || cfg.getWebhookUrl().isEmpty() || cfg.getWebhookUrl().contains("VOTRE_URL")) {
@@ -305,9 +314,12 @@ public class VoteManager {
 
         // Lecture des joueurs (hors ligne compris) sur le thread principal ; la tâche asynchrone ne fait que l'envoi
         OfflinePlayer target = Bukkit.getOfflinePlayer(vote.getTargetUUID());
-        final String localFirstJoin = new SimpleDateFormat("dd/MM/yyyy HH:mm").format(new Date(target.getFirstPlayed()));
+        final String dateFormat = plugin.getConfig().getString("discord_webhook.format_date", "dd/MM/yyyy HH:mm");
+        final String timeFormat = plugin.getConfig().getString("discord_webhook.format_heure", "HH:mm:ss");
+        final String noMessage = plugin.getConfig().getString("discord_webhook.aucun_message", "Aucun message récent enregistré.");
+        final String localFirstJoin = formatDate(dateFormat, "dd/MM/yyyy HH:mm", new Date(target.getFirstPlayed()));
         String voters = vote.getVoters().stream().map(vote::nameOf).filter(Objects::nonNull).collect(Collectors.joining(", "));
-        if (voters.isEmpty()) voters = "N/A";
+        if (voters.isEmpty()) voters = plugin.getConfig().getString("discord_webhook.aucun_votant", "N/A");
         final String punishers = voters;
         final String recentMessages = plugin.getPlayerListener().getFormattedRecentMessages(vote.getTargetUUID());
         final NetworkVotes net = network;
@@ -318,7 +330,7 @@ public class VoteManager {
                 String firstJoin = localFirstJoin;
                 if (net != null) {
                     long registered = net.firstSeen(vote.getTargetName());
-                    if (registered > 0L) firstJoin = new SimpleDateFormat("dd/MM/yyyy HH:mm").format(new Date(registered));
+                    if (registered > 0L) firstJoin = formatDate(dateFormat, "dd/MM/yyyy HH:mm", new Date(registered));
                 }
 
                 JSONObject payload = new JSONObject();
@@ -336,7 +348,7 @@ public class VoteManager {
 
                 String lastMessages = recentMessages;
                 if (lastMessages.length() > 1020) lastMessages = lastMessages.substring(0, 1020) + "...";
-                if (lastMessages.isEmpty()) lastMessages = "Aucun message récent.";
+                if (lastMessages.isEmpty()) lastMessages = noMessage;
 
                 JSONArray fields = new JSONArray();
                 fields.put(new JSONObject().put("name", cfg.getFieldTitlePlayer()).put("value", "`" + vote.getTargetName() + "`").put("inline", true));
@@ -345,7 +357,7 @@ public class VoteManager {
                 embed.put("fields", fields);
 
                 JSONObject footer = new JSONObject();
-                footer.put("text", Optional.ofNullable(cfg.getWebhookEmbedFooter()).orElse("SHVotePunish • {current_time}").replace("{current_time}", new SimpleDateFormat("HH:mm:ss").format(new Date())));
+                footer.put("text", Optional.ofNullable(cfg.getWebhookEmbedFooter()).orElse("SHVotePunish • {current_time}").replace("{current_time}", formatDate(timeFormat, "HH:mm:ss", new Date())));
                 embed.put("footer", footer);
 
                 payload.put("embeds", new JSONArray().put(embed));

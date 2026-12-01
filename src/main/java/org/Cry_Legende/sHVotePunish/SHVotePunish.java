@@ -13,11 +13,17 @@ import org.Cry_Legende.sHVotePunish.network.ShNetworkBus;
 import org.Cry_Legende.sHVotePunish.network.VoteDatabase;
 import net.milkbowl.vault.permission.Permission;
 import org.bukkit.Bukkit;
+import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.FileConfiguration;
+import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.RegisteredServiceProvider;
 import org.bukkit.plugin.java.JavaPlugin;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.util.logging.Level;
 
 /**
@@ -27,6 +33,8 @@ import java.util.logging.Level;
 public final class SHVotePunish extends JavaPlugin {
 
     private static SHVotePunish instance;
+    /** config.yml lu par FichierConfig (rendu par getConfig()). */
+    private volatile YamlConfiguration settings;
     private ConfigManager configManager;
     private VoteManager voteManager;
     private org.Cry_Legende.sHVotePunish.managers.Protections protections;
@@ -118,6 +126,35 @@ public final class SHVotePunish extends JavaPlugin {
             storage.useSharedLists(null);
             if (db != null) db.close();
             getLogger().log(Level.SEVERE, "SHNetwork présent mais inutilisable, votes locaux à ce serveur : " + e);
+        }
+    }
+
+    @Override
+    public FileConfiguration getConfig() {
+        return settings != null ? settings : super.getConfig();
+    }
+
+    /** Relit config.yml : les options nouvelles du jar y sont ajoutées, les valeurs du serveur ne changent pas. */
+    public FileConfiguration loadSettings() {
+        settings = loadYaml("config.yml");
+        return settings;
+    }
+
+    /**
+     * Lit un fichier YAML du dossier du plugin et y ajoute les options nouvelles du jar. Un fichier illisible donne une
+     * configuration vide dont les valeurs viennent du jar ; /shvotepunish reload vérifie les fichiers avant d'en arriver là.
+     */
+    public YamlConfiguration loadYaml(String name, String... contents) {
+        try {
+            return FichierConfig.charger(this, name, contents);
+        } catch (IOException | InvalidConfigurationException e) {
+            getLogger().severe(name + " illisible, valeurs du jar utilisées : " + e.getMessage());
+            YamlConfiguration empty = new YamlConfiguration();
+            InputStream jar = getResource(name);
+            if (jar != null) {
+                empty.setDefaults(YamlConfiguration.loadConfiguration(new InputStreamReader(jar, StandardCharsets.UTF_8)));
+            }
+            return empty;
         }
     }
 

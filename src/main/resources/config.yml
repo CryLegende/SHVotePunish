@@ -55,7 +55,13 @@ vote:
 # Paramètres du menu de confirmation (lancé par /votepunish)
 confirmation_menu:
   title: "Voter pour mute {player}"
+  # Taille du menu (multiple de 9, 9 à 54)
+  size: 27
+  # Tête du joueur visé : case et nom ({player})
+  head_slot: 13
+  head_name: "&e&l{player}"
   confirm_item:
+    slot: 11
     material: "GREEN_STAINED_GLASS_PANE"
     name: "&a&lValider"
     lore:
@@ -69,6 +75,7 @@ confirmation_menu:
       - ""
       - "&7Lancer un vote pour sanctionner &e{player}&7."
   cancel_item:
+    slot: 15
     material: "RED_STAINED_GLASS_PANE"
     name: "&c&lAnnuler"
     lore:
@@ -77,6 +84,23 @@ confirmation_menu:
 # Paramètres du menu de vote (ouvert aux autres joueurs)
 vote_menu:
   title: "Vote pour sanctionner {player}"
+  # Taille du menu (multiple de 9, 9 à 54)
+  size: 36
+  # Tête du joueur visé : case et nom ({player})
+  head_slot: 13
+  head_name: "&eInformations sur {player}"
+  # Case du bouton de vote : vote_item tant que le joueur n'a pas voté, voted_item ensuite ({player} = joueur visé)
+  vote_slot: 22
+  vote_item:
+    material: "GREEN_STAINED_GLASS_PANE"
+    name: "&a&lVOTER OUI"
+    lore:
+      - "&7Cliquez pour voter contre &e{player}"
+  voted_item:
+    material: "LIME_DYE"
+    name: "&a&lVous avez voté !"
+    lore:
+      - "&7Votre vote a été enregistré."
   player_head_lore:
     - "&4ᴀᴛᴛᴇɴᴛɪᴏɴ ᴛᴏᴜᴛ ᴀʙᴜѕ ѕᴇʀᴀ ѕᴀɴᴄᴛɪᴏɴɴᴇ"
     - ""
@@ -93,6 +117,8 @@ vote_menu:
   # Nombre de messages de la cible montrés à la place de {derniers_messages} (les messages bloqués par le
   # filtre du chat ne sont jamais recopiés).
   derniers_messages: 5
+  # Longueur maximale d'un de ces messages, en caractères (au-delà, il est coupé et finit par …)
+  derniers_messages_longueur: 40
 
 # Intégration Discord
 discord_webhook:
@@ -104,6 +130,14 @@ discord_webhook:
 
   # Le nombre maximum de messages récents du joueur à stocker et à afficher.
   last_messages_limit: 10
+  # Texte des derniers messages quand le joueur n'en a écrit aucun, et marque d'un message bloqué par le filtre du chat
+  aucun_message: "Aucun message récent enregistré."
+  marque_message_bloque: "🚫 "
+  # Liste des votants quand elle est vide
+  aucun_votant: "N/A"
+  # Formats de la date de première connexion et de l'heure de la sanction (motifs Java SimpleDateFormat)
+  format_date: "dd/MM/yyyy HH:mm"
+  format_heure: "HH:mm:ss"
 
   # Prévenir aussi dès le lancement d'un vote (texte webhook_lancement de messages.yml).
   au_lancement: true

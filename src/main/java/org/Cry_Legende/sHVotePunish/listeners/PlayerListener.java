@@ -89,14 +89,15 @@ public class PlayerListener implements Listener {
     public String getFormattedRecentMessages(UUID uuid) {
         Deque<Message> messages = recentMessages.get(uuid);
         if (messages == null || messages.isEmpty()) {
-            return "Aucun message récent enregistré.";
+            return plugin.getConfig().getString("discord_webhook.aucun_message", "Aucun message récent enregistré.");
         }
+        String bloque = plugin.getConfig().getString("discord_webhook.marque_message_bloque", "🚫 ");
         StringBuilder formattedMessages = new StringBuilder();
         int ignores = Math.max(0, messages.size() - maxMessagesToStore);
         for (Message msg : messages) {
             if (ignores-- > 0) continue;
             // Pas d'échappement JSON ici : JSONObject#put s'en charge
-            formattedMessages.append(msg.bloque() ? "🚫 `" : "`").append(msg.texte().replace('`', '\'')).append("`\n");
+            formattedMessages.append(msg.bloque() ? bloque + "`" : "`").append(msg.texte().replace('`', '\'')).append("`\n");
         }
         return formattedMessages.toString();
     }
@@ -105,14 +106,14 @@ public class PlayerListener implements Listener {
      * Lignes du menu de vote : les {@code max} derniers messages, du plus ancien au plus récent. Un message bloqué
      * n'est pas recopié : on montre {@code bloque} à sa place.
      */
-    public List<String> menuLines(UUID uuid, int max, String format, String bloque) {
+    public List<String> menuLines(UUID uuid, int max, int longueur, String format, String bloque) {
         Deque<Message> messages = recentMessages.get(uuid);
         List<String> lignes = new ArrayList<>();
         if (messages == null) return lignes;
         Iterator<Message> it = messages.descendingIterator();
         while (it.hasNext() && lignes.size() < max) {
             Message msg = it.next();
-            String texte = msg.texte().length() > 40 ? msg.texte().substring(0, 40) + "…" : msg.texte();
+            String texte = msg.texte().length() > longueur ? msg.texte().substring(0, Math.max(0, longueur)) + "…" : msg.texte();
             lignes.add(0, msg.bloque() ? bloque : format.replace("{message}", texte.replace('§', '&')));
         }
         return lignes;
