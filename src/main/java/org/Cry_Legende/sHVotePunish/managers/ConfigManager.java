@@ -15,6 +15,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Collectors;
 
@@ -244,13 +245,14 @@ public class ConfigManager {
         webhookLastMessagesLimit = config.getInt("discord_webhook.last_messages_limit", 10);
         webhookUsername = config.getString("discord_webhook.content.username", "Alerte VotePunish");
         webhookAvatarUrl = config.getString("discord_webhook.content.avatar_url", "");
-        webhookEmbedTitle = config.getString("discord_webhook.content.embeds.0.title", "Sanction par Vote Appliquée");
-        webhookEmbedColor = config.getInt("discord_webhook.content.embeds.0.color", 15158332);
-        webhookEmbedDescription = config.getString("discord_webhook.content.embeds.0.description", "");
-        fieldTitlePlayer = config.getString("discord_webhook.content.embeds.0.field_title_player", "Joueur sanctionné");
-        fieldTitleFirstJoin = config.getString("discord_webhook.content.embeds.0.field_title_first_join", "Première connexion");
-        fieldTitleLastMessages = config.getString("discord_webhook.content.embeds.0.field_title_last_messages", "Derniers messages");
-        webhookEmbedFooter = config.getString("discord_webhook.content.embeds.0.footer.text", "SHVotePunish");
+        Map<?, ?> embed = premierEmbed();
+        webhookEmbedTitle = texteEmbed(embed, "title", "Sanction par Vote Appliquée");
+        webhookEmbedColor = embed.get("color") instanceof Number n ? n.intValue() : 15158332;
+        webhookEmbedDescription = texteEmbed(embed, "description", "");
+        fieldTitlePlayer = texteEmbed(embed, "field_title_player", "Joueur sanctionné");
+        fieldTitleFirstJoin = texteEmbed(embed, "field_title_first_join", "Première connexion");
+        fieldTitleLastMessages = texteEmbed(embed, "field_title_last_messages", "Derniers messages");
+        webhookEmbedFooter = embed.get("footer") instanceof Map<?, ?> pied ? texteEmbed(pied, "text", "SHVotePunish") : "SHVotePunish";
 
         // Messages
         prefix = translateColors(messages.getString("prefix"));
@@ -538,5 +540,16 @@ public class ConfigManager {
 
     public String getEligibilityBypassPermission() {
         return permEligibilityBypass;
+    }
+
+    /** Premier élément de la liste discord_webhook.content.embeds (une liste ne se lit pas par chemin). */
+    private Map<?, ?> premierEmbed() {
+        List<Map<?, ?>> embeds = config.getMapList("discord_webhook.content.embeds");
+        return embeds.isEmpty() ? Map.of() : embeds.get(0);
+    }
+
+    private static String texteEmbed(Map<?, ?> embed, String cle, String defaut) {
+        Object v = embed.get(cle);
+        return v == null ? defaut : String.valueOf(v);
     }
 }
