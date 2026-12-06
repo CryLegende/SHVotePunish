@@ -38,7 +38,8 @@ public class InventoryListener implements Listener {
         if (!(event.getWhoClicked() instanceof Player)) return;
 
         Player player = (Player) event.getWhoClicked();
-        InventoryHolder holder = event.getInventory().getHolder();
+        // Sans instantané : pour un coffre ou un four, getHolder() copierait l'état du bloc à chaque clic du serveur
+        InventoryHolder holder = event.getInventory().getHolder(false);
 
         // Vérifie si l'inventaire est un menu du plugin
         if (holder instanceof ConfirmationGUIHolder || holder instanceof VoteGUIHolder) {
@@ -73,6 +74,13 @@ public class InventoryListener implements Listener {
                             return;
                         }
                         player.sendMessage(plugin.getConfigManager().getPlayerNotFoundMessage());
+                        player.closeInventory();
+                        return;
+                    }
+                    // Le menu a pu rester ouvert : la cible a pu devenir immunisée ou être sanctionnée entre-temps
+                    String refusCible = plugin.getProtections().refusCible(player.getUniqueId(), target);
+                    if (refusCible != null) {
+                        player.sendMessage(plugin.getConfigManager().messageRefusCible(refusCible));
                         player.closeInventory();
                         return;
                     }
@@ -116,7 +124,7 @@ public class InventoryListener implements Listener {
     @EventHandler
     public void onInventoryDrag(InventoryDragEvent event) {
         // Un objet glissé sur le menu y resterait et serait perdu à la fermeture
-        InventoryHolder holder = event.getInventory().getHolder();
+        InventoryHolder holder = event.getInventory().getHolder(false);
         if (holder instanceof ConfirmationGUIHolder || holder instanceof VoteGUIHolder) {
             event.setCancelled(true);
         }
@@ -126,7 +134,7 @@ public class InventoryListener implements Listener {
     public void onInventoryClose(InventoryCloseEvent event) {
         // Si le joueur ferme le menu de vote, on le retire de la liste des spectateurs
         // pour qu'il ne reçoive plus de mises à jour inutiles.
-        if (event.getInventory().getHolder() instanceof VoteGUIHolder) {
+        if (event.getInventory().getHolder(false) instanceof VoteGUIHolder) {
             Player player = (Player) event.getPlayer();
 
             // Trouve le vote que le joueur regardait et le retire de la liste des "viewers"

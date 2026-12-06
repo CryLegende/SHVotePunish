@@ -69,8 +69,8 @@ public class PlayerListener implements Listener {
         boolean network = plugin.getNetworkVotes() != null;
         VoteManager.ActiveVote vote = voteManager.getActiveVote(playerUUID);
         if (vote != null && !network) {
-            voteManager.endVote(vote, false);
-            plugin.getServer().broadcastMessage(voteManager.cancelledMessage(player.getName()));
+            // Un vote que la cible fuit n'est pas un vote perdu : l'initiateur n'en est pas pénalisé
+            voteManager.endVote(vote, VoteManager.Outcome.LEFT);
         }
 
         // Les derniers messages de la cible d'un vote porté ici restent pour le webhook (réseau : elle a pu changer de serveur)

@@ -108,24 +108,10 @@ public class VotePunishCommand implements CommandExecutor {
 
         // Si on arrive ici, aucun vote n'est en cours contre la cible. On lance le processus de création.
 
-        if (target.equals(player)) {
-            player.sendMessage(configManager.getCannotPunishSelfMessage());
-            return true;
-        }
-
-        if (plugin.hasPermission(target, configManager.getBypassPermission()) || plugin.hasPermission(target, configManager.getEligibilityBypassPermission())) {
-            player.sendMessage(configManager.getPlayerHasBypassMessage());
-            return true;
-        }
-
-        if (configManager.getBlacklistedPlayers().stream().anyMatch(name -> name.equalsIgnoreCase(target.getName()))) {
-            player.sendMessage(configManager.getPlayerHasBypassMessage());
-            return true;
-        }
-
-        // Vérifier si le joueur a déjà été sanctionné par un vote
-        if (storage.isPlayerPunished(target.getUniqueId())) {
-            player.sendMessage(configManager.getPlayerAlreadyPunishedMessage());
+        // Lui-même, immunité, joueur jamais sanctionnable, déjà sanctionné
+        String refusCible = plugin.getProtections().refusCible(player.getUniqueId(), target);
+        if (refusCible != null) {
+            player.sendMessage(configManager.messageRefusCible(refusCible));
             return true;
         }
 

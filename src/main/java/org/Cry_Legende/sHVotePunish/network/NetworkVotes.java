@@ -144,7 +144,7 @@ public final class NetworkVotes {
         request(vote.getOwner(), "vote", voter, vote.getTargetUUID(), vote.getTargetName(), reply -> {
             // Pas de réponse : le serveur qui porte le vote ne répond plus, le vote ne peut plus aboutir
             if (voter.isOnline() && (reply == null || "finished".equals(text(reply, "result")))) {
-                voter.sendMessage("§cCe vote est terminé.");
+                voter.sendMessage(plugin.getConfigManager().get("vote_ended"));
             }
         });
     }
@@ -169,9 +169,7 @@ public final class NetworkVotes {
                 ActiveVote vote = plugin.getVoteManager().getActiveVote(target.uuid());
                 if (vote != null) new GUIManager(plugin).openVoteMenu(player, vote);
             }
-            case "self" -> player.sendMessage(cfg.getCannotPunishSelfMessage());
-            case "bypass", "blacklist" -> player.sendMessage(cfg.getPlayerHasBypassMessage());
-            case "punished" -> player.sendMessage(cfg.getPlayerAlreadyPunishedMessage());
+            case "self", "bypass", "blacklist", "punished" -> player.sendMessage(cfg.messageRefusCible(result));
             default -> player.sendMessage(cfg.getPlayerNotFoundMessage());
         }
     }
@@ -238,21 +236,13 @@ public final class NetworkVotes {
      * @return ok, progress, absent, self, bypass, blacklist ou punished
      */
     private String validate(UUID actorId, UUID targetId) {
-        ConfigManager cfg = plugin.getConfigManager();
         VoteManager votes = plugin.getVoteManager();
         Player target = Bukkit.getPlayer(targetId);
         boolean inProgress = votes.isVoteInProgress(targetId);
         if (target == null && !inProgress) return "absent";
         if (inProgress) return "progress";
-        if (target.getUniqueId().equals(actorId)) return "self";
-        if (plugin.hasPermission(target, cfg.getBypassPermission()) || plugin.hasPermission(target, cfg.getEligibilityBypassPermission())) {
-            return "bypass";
-        }
-        if (cfg.getBlacklistedPlayers().stream().anyMatch(name -> name.equalsIgnoreCase(target.getName()))) {
-            return "blacklist";
-        }
-        if (plugin.getStorage().isPlayerPunished(targetId)) return "punished";
-        return "ok";
+        String refus = plugin.getProtections().refusCible(actorId, target);
+        return refus != null ? refus : "ok";
     }
 
     private void onReply(String origin, JsonObject reply) {

@@ -2,6 +2,7 @@ package org.Cry_Legende.sHVotePunish.managers;
 
 import org.Cry_Legende.sHVotePunish.SHVotePunish;
 import org.Cry_Legende.sHVotePunish.utils.PlayerHeads;
+import org.Cry_Legende.sHVotePunish.utils.Texte;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
@@ -54,7 +55,7 @@ public class GUIManager {
      */
     public void openConfirmationMenu(Player initiator, UUID targetId, String targetName) {
         String title = configManager.getConfirmationMenuTitle().replace("{player}", targetName);
-        Inventory inv = Bukkit.createInventory(new ConfirmationGUIHolder(), size("confirmation_menu.size", 27), title);
+        Inventory inv = Bukkit.createInventory(new ConfirmationGUIHolder(), size("confirmation_menu.size", 27), Texte.composant(title));
 
         // Tête du joueur cible
         inv.setItem(slot("confirmation_menu.head_slot", 13), createPlayerHead(targetId, targetName,
@@ -90,7 +91,7 @@ public class GUIManager {
      */
     public void openVoteMenu(Player player, VoteManager.ActiveVote vote) {
         String title = configManager.getVoteMenuTitle().replace("{player}", vote.getTargetName());
-        Inventory inv = Bukkit.createInventory(new VoteGUIHolder(), size("vote_menu.size", 36), title);
+        Inventory inv = Bukkit.createInventory(new VoteGUIHolder(), size("vote_menu.size", 36), Texte.composant(title));
 
         updateVoteMenu(player, inv, vote); // Remplit les items pour ce joueur spécifique
 
@@ -166,8 +167,8 @@ public class GUIManager {
         ItemStack item = new ItemStack(material, 1);
         ItemMeta meta = item.getItemMeta();
         if (meta != null) {
-            meta.setDisplayName(name);
-            meta.setLore(lore);
+            meta.displayName(Texte.composant(name));
+            meta.lore(Texte.composants(lore));
             item.setItemMeta(meta);
         }
         return item;
@@ -179,8 +180,8 @@ public class GUIManager {
         SkullMeta meta = (SkullMeta) item.getItemMeta();
         if (meta != null) {
             PlayerHeads.apply(meta, id, name);
-            meta.setDisplayName(title);
-            meta.setLore(lore);
+            meta.displayName(Texte.composant(title));
+            meta.lore(Texte.composants(lore));
             item.setItemMeta(meta);
         }
         return item;

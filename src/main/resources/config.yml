@@ -193,6 +193,7 @@ protections:
   temps-de-jeu-lancer-minutes: 120
   temps-de-jeu-voter-minutes: 60
   # Délai entre deux votes lancés par un même joueur, et après un vote qu'il a lancé et qui a échoué (minutes).
+  # Un vote annulé parce que la cible a quitté le jeu n'est pas un échec.
   delai-entre-lancements-minutes: 10
   delai-apres-echec-minutes: 30
   # Votes lancés au plus par un même joueur sur 24 heures (0 pour aucune limite).

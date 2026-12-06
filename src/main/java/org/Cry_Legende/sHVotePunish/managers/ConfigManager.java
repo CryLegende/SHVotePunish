@@ -2,7 +2,7 @@ package org.Cry_Legende.sHVotePunish.managers;
 
 import org.Cry_Legende.sHVotePunish.NomsJeu;
 import org.Cry_Legende.sHVotePunish.SHVotePunish;
-import org.bukkit.ChatColor;
+import org.Cry_Legende.sHVotePunish.utils.Texte;
 import org.bukkit.Material;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.InvalidConfigurationException;
@@ -317,10 +317,17 @@ public class ConfigManager {
     }
 
     private String translateColors(String text) {
-        if (text == null || text.isEmpty()) {
-            return "";
-        }
-        return ChatColor.translateAlternateColorCodes('&', text);
+        return Texte.couleurs(text);
+    }
+
+    /** Message du refus renvoyé par {@link Protections#refusCible} (self, bypass, blacklist, punished). */
+    public String messageRefusCible(String refus) {
+        return switch (refus) {
+            case "self" -> cannotPunishSelf;
+            case "bypass", "blacklist" -> playerHasBypass;
+            case "punished" -> playerAlreadyPunished;
+            default -> playerNotFound;
+        };
     }
 
     private List<String> translateColors(List<String> list) {

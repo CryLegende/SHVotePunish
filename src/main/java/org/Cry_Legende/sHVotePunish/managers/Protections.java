@@ -44,15 +44,46 @@ public final class Protections {
         Deque<Long> faits = lancements.get(initiateur.getUniqueId());
         if (faits != null) {
             synchronized (faits) {
-                while (!faits.isEmpty() && maintenant - faits.peekFirst() > 86_400_000L) faits.removeFirst();
-                Long dernier = faits.peekLast();
-                if (dernier != null && maintenant - dernier < config().getLong("protections.delai-entre-lancements-minutes", 10) * 60_000L) {
-                    return "refus_delai_lancement";
-                }
-                int plafond = config().getInt("protections.lancements-par-jour", 3);
-                if (plafond > 0 && faits.size() >= plafond) return "refus_limite_jour";
+                return refusDelais(faits, maintenant,
+                    config().getLong("protections.delai-entre-lancements-minutes", 10) * 60_000L,
+                    config().getInt("protections.lancements-par-jour", 3));
             }
         }
+        return null;
+    }
+
+    /**
+     * Délai entre deux lancements et plafond sur 24 heures, d'après les lancements déjà faits (du plus ancien au plus
+     * récent). Les lancements de plus de 24 heures sont retirés de la file au passage.
+     *
+     * @param faits   instants des lancements, à protéger par l'appelant
+     * @param delaiMs délai minimal entre deux lancements
+     * @param plafond lancements permis sur 24 heures (0 ou moins : aucune limite)
+     * @return clé de messages.yml du refus, ou null
+     */
+    static String refusDelais(Deque<Long> faits, long maintenant, long delaiMs, int plafond) {
+        while (!faits.isEmpty() && maintenant - faits.peekFirst() > 86_400_000L) faits.removeFirst();
+        Long dernier = faits.peekLast();
+        if (dernier != null && maintenant - dernier < delaiMs) return "refus_delai_lancement";
+        if (plafond > 0 && faits.size() >= plafond) return "refus_limite_jour";
+        return null;
+    }
+
+    /**
+     * Pourquoi ce joueur ne peut pas être la cible d'un vote de {@code initiateur}, dans l'ordre où /votepunish le
+     * vérifie : lui-même, immunité par permission, joueur jamais sanctionnable, déjà sanctionné.
+     *
+     * @return self, bypass, blacklist, punished, ou null si la cible convient
+     */
+    public String refusCible(UUID initiateur, Player cible) {
+        ConfigManager cfg = plugin.getConfigManager();
+        if (cible.getUniqueId().equals(initiateur)) return "self";
+        if (plugin.hasPermission(cible, cfg.getBypassPermission()) || plugin.hasPermission(cible, cfg.getEligibilityBypassPermission())) {
+            return "bypass";
+        }
+        String nom = cible.getName();
+        if (cfg.getBlacklistedPlayers().stream().anyMatch(interdit -> interdit.equalsIgnoreCase(nom))) return "blacklist";
+        if (plugin.getStorage().isPlayerPunished(cible.getUniqueId())) return "punished";
         return null;
     }
 
@@ -68,8 +99,7 @@ public final class Protections {
     }
 
     public void noterLancement(UUID initiateur) {
-        lancements.computeIfAbsent(initiateur, u -> new ArrayDeque<>());
-        Deque<Long> faits = lancements.get(initiateur);
+        Deque<Long> faits = lancements.computeIfAbsent(initiateur, u -> new ArrayDeque<>());
         synchronized (faits) {
             faits.addLast(System.currentTimeMillis());
         }

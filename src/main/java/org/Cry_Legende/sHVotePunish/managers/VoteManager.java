@@ -4,10 +4,10 @@ import org.Cry_Legende.sHVotePunish.SHVotePunish;
 import org.Cry_Legende.sHVotePunish.network.NetworkVotes;
 import org.Cry_Legende.sHVotePunish.utils.DiscordWebhook;
 import org.Cry_Legende.sHVotePunish.utils.ActionLog;
+import org.Cry_Legende.sHVotePunish.utils.Texte;
 import org.bukkit.Bukkit;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.entity.Player;
-import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.scheduler.BukkitTask;
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -61,6 +61,9 @@ public class VoteManager {
         vote.setEndsAt(System.currentTimeMillis() + durationSeconds * 1000L);
         if (net != null) vote.setOwner(net.serverName());
 
+        // L'ajout décide : deux lancements au même instant contre la même cible ne donnent qu'un vote
+        if (activeVotes.putIfAbsent(target.getUniqueId(), vote) != null) return false;
+
         announceStart(initiatorName, target.getName());
         webhookLancement(initiatorName, target.getName());
 
@@ -69,18 +72,12 @@ public class VoteManager {
             .replace("{target}", target.getName());
         ActionLog.write(plugin, LOG_FILE, logMessage);
 
-        BukkitTask expirationTask = new BukkitRunnable() {
-            @Override
-            public void run() {
-                ActiveVote currentVote = activeVotes.get(target.getUniqueId());
-                if (currentVote != null && currentVote.equals(vote)) {
-                    endVote(currentVote, false);
-                }
+        vote.setExpirationTask(Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            ActiveVote currentVote = activeVotes.get(target.getUniqueId());
+            if (currentVote == vote) {
+                endVote(currentVote, false);
             }
-        }.runTaskLater(plugin, durationSeconds * 20L);
-
-        vote.setExpirationTask(expirationTask);
-        activeVotes.put(target.getUniqueId(), vote);
+        }, durationSeconds * 20L));
 
         if (net != null) {
             net.watch(vote);
@@ -115,7 +112,7 @@ public class VoteManager {
     }
 
     private void registerVote(ActiveVote vote, UUID voterId, String voterName) {
-        vote.addVoter(voterId, voterName);
+        if (!vote.addVoter(voterId, voterName)) return; // déjà compté : ni deuxième ligne de journal ni deuxième fin
         updateGUIsForVote(vote);
 
         String logMessage = plugin.getConfigManager().getLogPlayerVote()
@@ -135,8 +132,9 @@ public class VoteManager {
     }
 
     public void endVote(ActiveVote vote, Outcome outcome) {
+        // Une seule fin par vote, quel que soit ce qui la déclenche (dernier vote, délai, départ de la cible)
+        if (!activeVotes.remove(vote.getTargetUUID(), vote)) return;
         boolean success = outcome == Outcome.SUCCESS;
-        activeVotes.remove(vote.getTargetUUID());
         if (vote.getExpirationTask() != null) vote.getExpirationTask().cancel();
         vote.cancelWatch();
 
@@ -230,7 +228,7 @@ public class VoteManager {
                 DiscordWebhook webhook = new DiscordWebhook(url);
                 webhook.setContent(new JSONObject()
                     .put("username", cfg.getWebhookUsername())
-                    .put("content", org.bukkit.ChatColor.stripColor(contenu))
+                    .put("content", Texte.sansCouleurs(contenu))
                     .put("allowed_mentions", new JSONObject().put("parse", new JSONArray()))
                     .toString());
                 webhook.execute();
@@ -246,19 +244,24 @@ public class VoteManager {
         String broadcastMessage = plugin.getConfigManager().getVoteBroadcastMessage()
             .replace("{initiator}", initiatorName)
             .replace("{target}", targetName);
-        plugin.getServer().broadcastMessage(broadcastMessage);
+        diffuser(broadcastMessage);
     }
 
     public void announceEnd(Outcome outcome, String targetName) {
         ConfigManager cfg = plugin.getConfigManager();
         if (outcome == Outcome.SUCCESS) {
-            plugin.getServer().broadcastMessage(cfg.getVoteSuccessMessage().replace("{player}", targetName));
+            diffuser(cfg.getVoteSuccessMessage().replace("{player}", targetName));
             return;
         }
-        plugin.getServer().broadcastMessage(cfg.getVoteFailMessage().replace("{player}", targetName));
+        diffuser(cfg.getVoteFailMessage().replace("{player}", targetName));
         if (outcome == Outcome.LEFT) {
-            plugin.getServer().broadcastMessage(cancelledMessage(targetName));
+            diffuser(cancelledMessage(targetName));
         }
+    }
+
+    /** Annonce à tous les joueurs et à la console (texte aux codes §). */
+    private static void diffuser(String texte) {
+        Bukkit.broadcast(Texte.composant(texte));
     }
 
     /** Texte annoncé quand la cible se déconnecte pendant le vote. */
@@ -420,17 +423,18 @@ public class VoteManager {
         private final UUID targetUUID;
         private final String targetName;
         private final int requiredVotes;
-        private final Set<UUID> voters = new HashSet<>();
-        private final Map<UUID, String> voterNames = new HashMap<>();
-        private final Set<UUID> viewers = new HashSet<>();
+        // Collections sûres entre fils : un vote est touché par les clics, le bus, les tâches et les départs de joueurs
+        private final Set<UUID> voters = ConcurrentHashMap.newKeySet();
+        private final Map<UUID, String> voterNames = new ConcurrentHashMap<>();
+        private final Set<UUID> viewers = ConcurrentHashMap.newKeySet();
         private final Set<String> ips = java.util.concurrent.ConcurrentHashMap.newKeySet();
-        private BukkitTask expirationTask;
+        private volatile BukkitTask expirationTask;
 
         // Mode réseau : serveur qui porte le vote (null sur un serveur seul), copie d'un vote porté ailleurs, fin prévue
-        private String owner;
-        private boolean mirror;
-        private long endsAt;
-        private BukkitTask watchTask;
+        private volatile String owner;
+        private volatile boolean mirror;
+        private volatile long endsAt;
+        private volatile BukkitTask watchTask;
 
         public ActiveVote(UUID initiatorUUID, String initiatorName, UUID targetUUID, String targetName, int requiredVotes) {
             this.initiatorUUID = initiatorUUID;
@@ -441,16 +445,20 @@ public class VoteManager {
             addVoter(initiatorUUID, initiatorName);
         }
 
-        public void addVoter(UUID voterUUID, String voterName) {
-            this.voters.add(voterUUID);
+        /** @return faux si ce votant était déjà compté */
+        public boolean addVoter(UUID voterUUID, String voterName) {
             if (voterName != null) this.voterNames.put(voterUUID, voterName);
+            return this.voters.add(voterUUID);
         }
 
-        /** Copie d'un vote : remplace les votants par ceux que le serveur qui porte le vote vient d'annoncer. */
+        /**
+         * Copie d'un vote : aligne les votants sur ceux que le serveur qui porte le vote vient d'annoncer. Les nouveaux
+         * arrivent avant que les autres partent : la liste n'est jamais vide entre deux.
+         */
         public void replaceVoters(Map<UUID, String> fresh) {
-            this.voters.clear();
-            this.voterNames.clear();
             fresh.forEach(this::addVoter);
+            this.voters.retainAll(fresh.keySet());
+            this.voterNames.keySet().retainAll(fresh.keySet());
         }
 
         /** Pseudo d'un votant : celui noté au vote, ou à défaut celui connu de ce serveur. */
@@ -481,7 +489,7 @@ public class VoteManager {
         }
 
         public Set<UUID> getViewers() {
-            return new HashSet<>(this.viewers);
+            return Set.copyOf(this.viewers);
         }
 
         public UUID getInitiatorUUID() {
@@ -509,7 +517,7 @@ public class VoteManager {
         }
 
         public Set<UUID> getVoters() {
-            return new HashSet<>(voters);
+            return Set.copyOf(voters);
         }
 
         public BukkitTask getExpirationTask() {
