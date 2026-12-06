@@ -167,8 +167,8 @@ public class GUIManager {
         ItemStack item = new ItemStack(material, 1);
         ItemMeta meta = item.getItemMeta();
         if (meta != null) {
-            meta.displayName(Texte.composant(name));
-            meta.lore(Texte.composants(lore));
+            meta.displayName(Texte.objet(name));
+            meta.lore(Texte.objets(lore));
             item.setItemMeta(meta);
         }
         return item;
@@ -180,8 +180,8 @@ public class GUIManager {
         SkullMeta meta = (SkullMeta) item.getItemMeta();
         if (meta != null) {
             PlayerHeads.apply(meta, id, name);
-            meta.displayName(Texte.composant(title));
-            meta.lore(Texte.composants(lore));
+            meta.displayName(Texte.objet(title));
+            meta.lore(Texte.objets(lore));
             item.setItemMeta(meta);
         }
         return item;
