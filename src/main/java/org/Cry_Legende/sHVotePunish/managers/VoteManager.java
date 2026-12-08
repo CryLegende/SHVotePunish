@@ -293,7 +293,7 @@ public class VoteManager {
         GUIManager guiManager = new GUIManager(plugin);
         for (UUID viewerUUID : vote.getViewers()) {
             Player viewer = Bukkit.getPlayer(viewerUUID);
-            if (viewer != null && viewer.getOpenInventory().getTopInventory().getHolder() instanceof VoteGUIHolder) {
+            if (viewer != null && viewer.getOpenInventory().getTopInventory().getHolder(false) instanceof VoteGUIHolder) {
                 guiManager.updateVoteMenu(viewer, viewer.getOpenInventory().getTopInventory(), vote);
             }
         }
