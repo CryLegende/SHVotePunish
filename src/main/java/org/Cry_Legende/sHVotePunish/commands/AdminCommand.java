@@ -4,7 +4,6 @@ import org.Cry_Legende.sHVotePunish.SHVotePunish;
 import org.Cry_Legende.sHVotePunish.data.Storage;
 import org.Cry_Legende.sHVotePunish.managers.ConfigManager;
 import org.Cry_Legende.sHVotePunish.managers.VoteManager;
-import org.Cry_Legende.sHVotePunish.network.NetworkVotes;
 import org.bukkit.Bukkit;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.command.Command;
@@ -20,14 +19,14 @@ import java.util.UUID;
 import java.util.function.BiConsumer;
 
 /**
- * /shvotepunish ignore|unignore|unpunish|import|reload|list|info : l'administration du plugin. Chaque sous-commande a
+ * /shvotepunish ignore|unignore|unpunish|reload|list|info : l'administration du plugin. Chaque sous-commande a
  * sa permission (le nom de permissions.admin du config.yml, suivi de la sous-commande ; le nom seul les donne toutes).
- * Les anciennes formes /votepunish ignore|unignore|unpunish|import passent par {@link #run}.
+ * Les anciennes formes /votepunish ignore|unignore|unpunish passent par {@link #run}.
  */
 public class AdminCommand implements TabExecutor {
 
     private static final List<String> SUBCOMMANDS =
-        List.of("ignore", "unignore", "unpunish", "import", "reload", "list", "info");
+        List.of("ignore", "unignore", "unpunish", "reload", "list", "info");
     private static final int PAGE_SIZE = 15;
 
     private final SHVotePunish plugin;
@@ -80,21 +79,11 @@ public class AdminCommand implements TabExecutor {
                 resolvePlayer(args[1], (uuid, name) -> {
                     if (sender instanceof Player player && !player.isOnline()) return;
                     if (uuid == null) {
-                        sender.sendMessage(plugin.getNetworkVotes() != null
-                            ? config().getUnknownPlayerNetworkMessage().replace("{player}", args[1])
-                            : config().get("player_never_seen", "player", args[1]));
+                        sender.sendMessage(config().get("player_never_seen", "player", args[1]));
                         return;
                     }
                     apply(sender, sub, uuid, name);
                 });
-            }
-            case "import" -> {
-                NetworkVotes network = plugin.getNetworkVotes();
-                if (network == null) {
-                    sender.sendMessage(config().getImportUnavailableMessage());
-                } else {
-                    network.importLists(sender);
-                }
             }
             case "reload" -> reload(sender);
             case "list" -> list(sender, args);
@@ -145,9 +134,6 @@ public class AdminCommand implements TabExecutor {
             return;
         }
         sender.sendMessage(config().get("reload_done"));
-        if (plugin.networkSettingsChanged()) {
-            sender.sendMessage(config().get("reload_restart"));
-        }
     }
 
     private void list(CommandSender sender, String[] args) {
@@ -220,15 +206,9 @@ public class AdminCommand implements TabExecutor {
 
     /**
      * Retrouve un joueur par son pseudo pour les commandes d'administration, sans jamais interroger Mojang : connecté,
-     * sinon connu du cache de profils (seul son nom est gardé, l'UUID est celui « hors ligne » de tout le réseau). Avec
-     * SHNetwork, la recherche passe par tout le réseau. Le rappel reçoit {@code (null, null)} s'il est inconnu.
+     * sinon connu du cache de profils (seul son nom est gardé, l'UUID est celui « hors ligne » de tout le réseau). Le rappel reçoit {@code (null, null)} s'il est inconnu.
      */
     public void resolvePlayer(String name, BiConsumer<UUID, String> callback) {
-        NetworkVotes network = plugin.getNetworkVotes();
-        if (network != null) {
-            network.resolvePlayer(name, callback);
-            return;
-        }
         Player online = Bukkit.getPlayerExact(name);
         if (online != null) {
             callback.accept(online.getUniqueId(), online.getName());

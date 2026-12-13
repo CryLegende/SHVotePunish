@@ -7,16 +7,9 @@ description: Un système de sanction par vote communautaire.
 # Dépendance obligatoire à Vault
 depend:
   - Vault
-# SHNetwork est facultatif : sans lui, chaque serveur garde ses votes et ses listes.
 softdepend:
   - SHLogs
-  - SHNetwork
   - SHSkins
-# Chargées par Paper dans le classloader du plugin : le serveur n'embarque que les pilotes MySQL et SQLite.
-# Seul le mode réseau (listes en MariaDB) s'en sert.
-libraries:
-  - com.zaxxer:HikariCP:5.1.0
-  - org.mariadb.jdbc:mariadb-java-client:3.4.1
 
 commands:
   votepunish:
@@ -26,7 +19,7 @@ commands:
       - punish
   shvotepunish:
     description: Administration de SHVotePunish.
-    usage: /<command> <ignore|unignore|unpunish|import|reload|list|info>
+    usage: /<command> <ignore|unignore|unpunish|reload|list|info>
 
 # Les permissions sont vérifiées avec Vault ; les noms de use, bypass, admin et eligibility_bypass se règlent dans la
 # section permissions du config.yml (valeurs par défaut ci-dessous).
@@ -47,7 +40,6 @@ permissions:
       shvotepunish.admin.ignore: true
       shvotepunish.admin.unignore: true
       shvotepunish.admin.unpunish: true
-      shvotepunish.admin.import: true
       shvotepunish.admin.reload: true
       shvotepunish.admin.list: true
       shvotepunish.admin.info: true
@@ -59,9 +51,6 @@ permissions:
     default: op
   shvotepunish.admin.unpunish:
     description: Permettre de nouveau un vote contre un joueur déjà sanctionné (/shvotepunish unpunish).
-    default: op
-  shvotepunish.admin.import:
-    description: Mode réseau, copier les listes des fichiers dans la base (/shvotepunish import).
     default: op
   shvotepunish.admin.reload:
     description: Recharger config.yml et messages.yml (/shvotepunish reload).

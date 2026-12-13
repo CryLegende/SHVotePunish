@@ -1,7 +1,6 @@
 package org.Cry_Legende.sHVotePunish.managers;
 
 import org.Cry_Legende.sHVotePunish.SHVotePunish;
-import org.Cry_Legende.sHVotePunish.network.NetworkVotes;
 import org.Cry_Legende.sHVotePunish.utils.DiscordWebhook;
 import org.Cry_Legende.sHVotePunish.utils.ActionLog;
 import org.Cry_Legende.sHVotePunish.utils.Texte;
@@ -20,7 +19,7 @@ import java.util.stream.Collectors;
 
 public class VoteManager {
 
-    /** Issue d'un vote. LEFT : la cible a quitté le réseau avant la fin (mode réseau seulement). */
+    /** Issue d'un vote. LEFT : la cible a quitté avant la fin. */
     public enum Outcome {
         SUCCESS, FAIL, LEFT
     }
@@ -30,15 +29,8 @@ public class VoteManager {
     private final SHVotePunish plugin;
     private final Map<UUID, ActiveVote> activeVotes = new ConcurrentHashMap<>();
 
-    /** Mode réseau : null sur un serveur seul, où rien de ce qui touche à SHNetwork n'est appelé. */
-    private volatile NetworkVotes network;
-
     public VoteManager(SHVotePunish plugin) {
         this.plugin = plugin;
-    }
-
-    public void attachNetwork(NetworkVotes network) {
-        this.network = network;
     }
 
     public void startVote(Player initiator, Player target) {
@@ -46,20 +38,16 @@ public class VoteManager {
     }
 
     /**
-     * Lance le vote contre un joueur de ce serveur. En mode réseau, l'initiateur peut être sur un autre serveur : seul
-     * son nom et son UUID comptent. Le serveur de la cible porte le vote, les autres en gardent une copie.
+     * Lance le vote contre un joueur de ce serveur ; seuls le nom et l'UUID de l'initiateur comptent.
      *
      * @return faux si un vote est déjà en cours contre cette cible
      */
     public boolean startVote(UUID initiatorId, String initiatorName, Player target) {
         if (isVoteInProgress(target.getUniqueId())) return false;
 
-        NetworkVotes net = network;
         int required = calculateRequiredVotes();
         ActiveVote vote = new ActiveVote(initiatorId, initiatorName, target.getUniqueId(), target.getName(), required);
         long durationSeconds = plugin.getConfigManager().getVoteDuration();
-        vote.setEndsAt(System.currentTimeMillis() + durationSeconds * 1000L);
-        if (net != null) vote.setOwner(net.serverName());
 
         // L'ajout décide : deux lancements au même instant contre la même cible ne donnent qu'un vote
         if (activeVotes.putIfAbsent(target.getUniqueId(), vote) != null) return false;
@@ -78,37 +66,15 @@ public class VoteManager {
                 endVote(currentVote, false);
             }
         }, durationSeconds * 20L));
-
-        if (net != null) {
-            net.watch(vote);
-            net.publishState(vote, true);
-        }
         return true;
     }
 
-    /** Vote d'un joueur de ce serveur. Si le vote est porté par un autre serveur, la demande lui est envoyée. */
+    /** Vote d'un joueur de ce serveur. */
     public void addVote(Player voter, UUID targetId) {
         ActiveVote vote = activeVotes.get(targetId);
         if (vote == null || vote.hasVoted(voter.getUniqueId())) return;
 
-        if (vote.isMirror()) {
-            NetworkVotes net = network;
-            if (net != null) net.sendVote(vote, voter);
-            return;
-        }
         registerVote(vote, voter.getUniqueId(), voter.getName());
-    }
-
-    /**
-     * Vote reçu d'un joueur d'un autre serveur, pour un vote que ce serveur porte.
-     *
-     * @return faux s'il n'y a pas (ou plus) de vote porté ici contre cette cible
-     */
-    public boolean addRemoteVote(UUID voterId, String voterName, UUID targetId) {
-        ActiveVote vote = activeVotes.get(targetId);
-        if (vote == null || vote.isMirror()) return false;
-        if (!vote.hasVoted(voterId)) registerVote(vote, voterId, voterName);
-        return true;
     }
 
     private void registerVote(ActiveVote vote, UUID voterId, String voterName) {
@@ -122,8 +88,6 @@ public class VoteManager {
 
         if (vote.isSuccessful()) {
             endVote(vote, true);
-        } else if (network != null) {
-            network.publishState(vote, false);
         }
     }
 
@@ -136,10 +100,8 @@ public class VoteManager {
         if (!activeVotes.remove(vote.getTargetUUID(), vote)) return;
         boolean success = outcome == Outcome.SUCCESS;
         if (vote.getExpirationTask() != null) vote.getExpirationTask().cancel();
-        vote.cancelWatch();
 
         ConfigManager cfg = plugin.getConfigManager();
-        NetworkVotes net = network;
 
         // Log amélioré pour inclure la liste des votants
         String punishers = vote.getVoters().stream()
@@ -156,38 +118,13 @@ public class VoteManager {
         ActionLog.write(plugin, LOG_FILE, logMessage);
 
         if (success) {
-            if (net == null) {
-                applySuccess(vote);
-            } else {
-                // La base décide qu'un seul vote sanctionne le joueur pour tout le réseau
-                net.claimPunishment(vote, won -> {
-                    if (won) {
-                        applySuccess(vote);
-                        net.publishEnd(vote, "success");
-                    } else {
-                        plugin.getLogger().info("Vote réussi contre " + vote.getTargetName() + " mais le joueur vient d'être sanctionné par un autre vote : rien n'est appliqué.");
-                        net.publishEnd(vote, "duplicate");
-                    }
-                    forgetMessages(vote);
-                });
-            }
+            applySuccess(vote);
         } else {
             announceEnd(outcome, vote.getTargetName());
-            if (outcome == Outcome.FAIL && !vote.isMirror()) plugin.getProtections().noterEchec(vote.getInitiatorUUID());
-            if (net != null) net.publishEnd(vote, outcome == Outcome.LEFT ? "left" : "fail");
+            if (outcome == Outcome.FAIL) plugin.getProtections().noterEchec(vote.getInitiatorUUID());
         }
 
         closeViewers(vote);
-
-        // Réussite en réseau : les messages sont lus par le webhook, puis oubliés dans le rappel de la base
-        if (!(success && net != null)) forgetMessages(vote);
-    }
-
-    /** Mode réseau : les derniers messages d'un joueur parti pendant le vote n'étaient gardés que pour le webhook. */
-    private void forgetMessages(ActiveVote vote) {
-        if (network != null && Bukkit.getPlayer(vote.getTargetUUID()) == null) {
-            plugin.getPlayerListener().forget(vote.getTargetUUID());
-        }
     }
 
     /** Vote réussi : annonce, liste des sanctionnés, commande de sanction et webhook. */
@@ -199,13 +136,7 @@ public class VoteManager {
         plugin.getStorage().addPunishedPlayer(vote.getTargetUUID(), vote.getTargetName());
 
         String command = cfg.getCommandOnSuccess().replace("{player}", vote.getTargetName()).replace("{uuid}", vote.getTargetUUID().toString());
-        NetworkVotes net = network;
-        if (net != null && Bukkit.getPlayer(vote.getTargetUUID()) == null) {
-            // Cible sur un autre serveur (ou partie) : la commande s'exécute là où elle est, une seule fois
-            net.runPunishment(vote.getTargetUUID(), command);
-        } else {
-            Bukkit.getScheduler().runTask(plugin, () -> Bukkit.dispatchCommand(Bukkit.getConsoleSender(), command));
-        }
+        Bukkit.getScheduler().runTask(plugin, () -> Bukkit.dispatchCommand(Bukkit.getConsoleSender(), command));
 
         if (cfg.isWebhookEnabled()) {
             try {
@@ -238,7 +169,7 @@ public class VoteManager {
         });
     }
 
-    // --- Annonces (communes au serveur qui porte le vote et aux copies des autres serveurs) ---
+    // --- Annonces ---
 
     public void announceStart(String initiatorName, String targetName) {
         String broadcastMessage = plugin.getConfigManager().getVoteBroadcastMessage()
@@ -267,19 +198,6 @@ public class VoteManager {
     /** Texte annoncé quand la cible se déconnecte pendant le vote. */
     public String cancelledMessage(String targetName) {
         return plugin.getConfigManager().get("vote_cancelled_disconnect", "player", targetName);
-    }
-
-    // --- Copies des votes portés par un autre serveur (mode réseau) ---
-
-    public void putMirror(ActiveVote vote) {
-        activeVotes.put(vote.getTargetUUID(), vote);
-    }
-
-    /** Retire la copie d'un vote, annule sa garde et ferme les menus qui la montraient. */
-    public void dropMirror(ActiveVote vote) {
-        if (!activeVotes.remove(vote.getTargetUUID(), vote)) return;
-        if (vote.getExpirationTask() != null) vote.getExpirationTask().cancel();
-        closeViewers(vote);
     }
 
     private void closeViewers(ActiveVote vote) {
@@ -320,22 +238,14 @@ public class VoteManager {
         final String dateFormat = plugin.getConfig().getString("discord_webhook.format_date", "dd/MM/yyyy HH:mm");
         final String timeFormat = plugin.getConfig().getString("discord_webhook.format_heure", "HH:mm:ss");
         final String noMessage = plugin.getConfig().getString("discord_webhook.aucun_message", "Aucun message récent enregistré.");
-        final String localFirstJoin = formatDate(dateFormat, "dd/MM/yyyy HH:mm", new Date(target.getFirstPlayed()));
+        final String firstJoin = formatDate(dateFormat, "dd/MM/yyyy HH:mm", new Date(target.getFirstPlayed()));
         String voters = vote.getVoters().stream().map(vote::nameOf).filter(Objects::nonNull).collect(Collectors.joining(", "));
         if (voters.isEmpty()) voters = plugin.getConfig().getString("discord_webhook.aucun_votant", "N/A");
         final String punishers = voters;
         final String recentMessages = plugin.getPlayerListener().getFormattedRecentMessages(vote.getTargetUUID());
-        final NetworkVotes net = network;
 
         Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
             try {
-                // Avec SHNetwork, la vraie première connexion du compte vient du registre commun, pas des fichiers de ce serveur
-                String firstJoin = localFirstJoin;
-                if (net != null) {
-                    long registered = net.firstSeen(vote.getTargetName());
-                    if (registered > 0L) firstJoin = formatDate(dateFormat, "dd/MM/yyyy HH:mm", new Date(registered));
-                }
-
                 JSONObject payload = new JSONObject();
                 payload.put("username", Optional.ofNullable(cfg.getWebhookUsername()).orElse("Alerte Plugin"));
                 payload.put("avatar_url", Optional.ofNullable(cfg.getWebhookAvatarUrl()).orElse("").replace("{player}", vote.getTargetName()));
@@ -380,9 +290,7 @@ public class VoteManager {
         if (cfg.getRequiredVotesType().equalsIgnoreCase("FIXED")) {
             return cfg.getRequiredVotesValue();
         } else {
-            NetworkVotes net = network;
-            // Avec SHNetwork, le pourcentage se compte sur tous les joueurs du réseau
-            long onlinePlayers = net != null ? net.onlinePlayers() : Bukkit.getOnlinePlayers().size();
+            long onlinePlayers = Bukkit.getOnlinePlayers().size();
             return (int) Math.ceil(onlinePlayers * (double) cfg.getRequiredVotesValue() / 100.0);
         }
     }
@@ -390,23 +298,13 @@ public class VoteManager {
     public void cancelAllVotes() {
         activeVotes.values().forEach(vote -> {
             if (vote.getExpirationTask() != null) vote.getExpirationTask().cancel();
-            vote.cancelWatch();
         });
-        NetworkVotes net = network;
-        // Les autres serveurs retirent la copie des votes que ce serveur portait
-        if (net != null && activeVotes.values().stream().anyMatch(vote -> !vote.isMirror())) net.publishClear();
         activeVotes.clear();
         plugin.getLogger().info("Tous les votes en cours ont été annulés.");
     }
 
     public boolean isVoteInProgress(UUID targetUUID) {
         return activeVotes.containsKey(targetUUID);
-    }
-
-    /** Vrai si ce vote est connu par le réseau (porté ici ou copie d'un autre serveur). */
-    public boolean isNetworkVote(UUID targetUUID) {
-        ActiveVote vote = activeVotes.get(targetUUID);
-        return vote != null && vote.isNetworked();
     }
 
     public ActiveVote getActiveVote(UUID targetUUID) {
@@ -423,18 +321,12 @@ public class VoteManager {
         private final UUID targetUUID;
         private final String targetName;
         private final int requiredVotes;
-        // Collections sûres entre fils : un vote est touché par les clics, le bus, les tâches et les départs de joueurs
+        // Collections sûres entre fils : un vote est touché par les clics, les tâches et les départs de joueurs
         private final Set<UUID> voters = ConcurrentHashMap.newKeySet();
         private final Map<UUID, String> voterNames = new ConcurrentHashMap<>();
         private final Set<UUID> viewers = ConcurrentHashMap.newKeySet();
         private final Set<String> ips = java.util.concurrent.ConcurrentHashMap.newKeySet();
         private volatile BukkitTask expirationTask;
-
-        // Mode réseau : serveur qui porte le vote (null sur un serveur seul), copie d'un vote porté ailleurs, fin prévue
-        private volatile String owner;
-        private volatile boolean mirror;
-        private volatile long endsAt;
-        private volatile BukkitTask watchTask;
 
         public ActiveVote(UUID initiatorUUID, String initiatorName, UUID targetUUID, String targetName, int requiredVotes) {
             this.initiatorUUID = initiatorUUID;
@@ -449,16 +341,6 @@ public class VoteManager {
         public boolean addVoter(UUID voterUUID, String voterName) {
             if (voterName != null) this.voterNames.put(voterUUID, voterName);
             return this.voters.add(voterUUID);
-        }
-
-        /**
-         * Copie d'un vote : aligne les votants sur ceux que le serveur qui porte le vote vient d'annoncer. Les nouveaux
-         * arrivent avant que les autres partent : la liste n'est jamais vide entre deux.
-         */
-        public void replaceVoters(Map<UUID, String> fresh) {
-            fresh.forEach(this::addVoter);
-            this.voters.retainAll(fresh.keySet());
-            this.voterNames.keySet().retainAll(fresh.keySet());
         }
 
         /** Pseudo d'un votant : celui noté au vote, ou à défaut celui connu de ce serveur. */
@@ -526,52 +408,6 @@ public class VoteManager {
 
         public void setExpirationTask(BukkitTask expirationTask) {
             this.expirationTask = expirationTask;
-        }
-
-        // --- Mode réseau ---
-
-        public String getOwner() {
-            return owner;
-        }
-
-        /** Ce serveur porte le vote. */
-        public void setOwner(String owner) {
-            this.owner = owner;
-            this.mirror = false;
-        }
-
-        /** Ce serveur ne garde qu'une copie du vote que porte {@code owner}. */
-        public void setMirrorOf(String owner) {
-            this.owner = owner;
-            this.mirror = true;
-        }
-
-        public boolean isMirror() {
-            return mirror;
-        }
-
-        /** Vote connu du réseau : porté ici ou copie d'un autre serveur. */
-        public boolean isNetworked() {
-            return owner != null;
-        }
-
-        public long getEndsAt() {
-            return endsAt;
-        }
-
-        public void setEndsAt(long endsAt) {
-            this.endsAt = endsAt;
-        }
-
-        public void setWatchTask(BukkitTask watchTask) {
-            this.watchTask = watchTask;
-        }
-
-        public void cancelWatch() {
-            if (watchTask != null) {
-                watchTask.cancel();
-                watchTask = null;
-            }
         }
     }
 }

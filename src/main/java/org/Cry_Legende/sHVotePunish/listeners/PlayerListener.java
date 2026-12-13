@@ -64,25 +64,13 @@ public class PlayerListener implements Listener {
         UUID playerUUID = player.getUniqueId();
 
         // Si le joueur qui se déconnecte est la cible d'un vote, on annule le vote.
-        // Avec SHNetwork, une sortie peut n'être qu'un changement de serveur : le serveur qui porte le vote
-        // surveille la présence de la cible sur le réseau (NetworkVotes) et l'annule seulement si elle est partie.
-        boolean network = plugin.getNetworkVotes() != null;
         VoteManager.ActiveVote vote = voteManager.getActiveVote(playerUUID);
-        if (vote != null && !network) {
+        if (vote != null) {
             // Un vote que la cible fuit n'est pas un vote perdu : l'initiateur n'en est pas pénalisé
             voteManager.endVote(vote, VoteManager.Outcome.LEFT);
         }
 
-        // Les derniers messages de la cible d'un vote porté ici restent pour le webhook (réseau : elle a pu changer de serveur)
-        if (network && vote != null && !vote.isMirror()) {
-            return;
-        }
         recentMessages.remove(playerUUID);
-    }
-
-    /** Oublie les derniers messages d'un joueur (vote terminé alors qu'il n'est plus sur ce serveur). */
-    public void forget(UUID uuid) {
-        recentMessages.remove(uuid);
     }
 
     /** Derniers messages pour le webhook du staff, messages bloqués compris (marqués). */

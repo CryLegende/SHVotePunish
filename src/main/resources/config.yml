@@ -5,22 +5,18 @@
 # Sanction par vote de la communauté : un joueur lance un vote contre un autre joueur, les autres votent
 # depuis un menu, et quand assez de votes sont réunis la commande de sanction est lancée. Le résultat est
 # annoncé sur Discord (webhook) et le déroulement du vote est écrit dans le fichier votes de SHLogs.
-# Avec SHNetwork, les votes, les menus et les listes valent pour tous les serveurs Opale (voir la section
-# 'reseau' en bas du fichier).
 #
 # Commandes :
 #   /votepunish <joueur>             (alias /punish) Lance un vote contre le joueur, ou ouvre le menu du vote en cours.
 #   /shvotepunish ignore <joueur>    Interdit au joueur de participer aux votes.
 #   /shvotepunish unignore <joueur>  Autorise de nouveau le joueur à participer aux votes.
 #   /shvotepunish unpunish <joueur>  Permet de nouveau un vote contre un joueur déjà sanctionné.
-#   /shvotepunish import             Avec SHNetwork : copie ignored_players.yml et punished_players.yml dans la base
-#                                    du réseau, sans toucher aux joueurs déjà inscrits.
 #   /shvotepunish list <ignored|punished>   Liste les joueurs interdits de vote, ou déjà sanctionnés par un vote.
 #   /shvotepunish info <joueur>      Dit pourquoi un joueur ne peut pas lancer, voter ou être visé.
 #   /shvotepunish reload             Relit config.yml et messages.yml (un fichier illisible ne change rien ; un vote en
-#                                    cours garde ses réglages ; la section reseau demande un redémarrage ; les listes ne
-#                                    sont jamais touchées).
-#   Les anciennes formes /votepunish ignore|unignore|unpunish|import <joueur> marchent toujours, avec les mêmes droits.
+#                                    cours garde ses réglages ; les listes ne sont jamais
+#                                    touchées).
+#   Les anciennes formes /votepunish ignore|unignore|unpunish <joueur> marchent toujours, avec les mêmes droits.
 #
 # Permissions (noms réglables dans la section permissions, vérifiées avec Vault) :
 #   use                  Lancer un vote et voter (sans cette clé : shvotepunish.use).
@@ -28,7 +24,7 @@
 #   eligibility_bypass   Ne peut pas être la cible d'un vote.
 #   admin                Toutes les sous-commandes de /shvotepunish (shvotepunish.admin par défaut). Chaque
 #                        sous-commande a aussi son nœud <admin>.<sous-commande> : shvotepunish.admin.ignore,
-#                        .unignore, .unpunish, .import, .reload, .list, .info. Échappe aussi aux garde-fous.
+#                        .unignore, .unpunish, .reload, .list, .info. Échappe aussi aux garde-fous.
 #   shvotepunish.staff   Compte comme staff connecté (protections.permission-staff) : les votes sont refusés.
 #
 # Garde-fous (section protections) : pas de vote quand un staff est connecté, temps de jeu minimum pour lancer et
@@ -205,37 +201,3 @@ protections:
 blacklisted_players:
   - "Steve"
   - "Alex"
-
-# Mode réseau, avec SHNetwork (sans lui, chaque serveur garde ses votes et ses fichiers).
-# Le vote contre un joueur est porté par le serveur où il se trouve au lancement : il compte les votes des joueurs de
-# tous les serveurs, applique les immunités avec les vraies permissions du joueur et lance la sanction. Les autres
-# serveurs affichent les mêmes annonces et les mêmes menus, et envoient les votes de leurs joueurs au serveur porteur.
-# Un joueur qui change de serveur pendant un vote reste la cible : la commande de sanction s'exécute là où il est
-# (runFor de SHNetwork), une seule fois pour tout le réseau. Le pourcentage de votes requis se compte sur tous les
-# joueurs connectés au réseau. Les listes des joueurs ignorés et sanctionnés sont dans la base, plus dans
-# ignored_players.yml et punished_players.yml.
-# Demande un redémarrage : tout (actif, canal, base-de-donnees, joueurs-connus).
-reseau:
-  actif: true
-  # Canal du bus SHNetwork des votes ; les changements de listes passent sur <canal>.liste
-  canal: votepunish
-  # Temps d'attente, en millisecondes, de la réponse du serveur d'un joueur visé avant de répondre « joueur introuvable »
-  delai-reponse-ms: 2000
-  # Un vote est annulé quand sa cible reste absente du réseau pendant ce nombre de secondes. Un changement de
-  # serveur ne compte pas.
-  absence-max-secondes: 4
-  # Relecture des listes en base, en secondes, pour rattraper un message du bus perdu (0 pour ne jamais relire)
-  rechargement-listes-secondes: 120
-  # Registre de la première connexion de chaque compte (colonnes name en minuscules, display_name et first_played) :
-  # sert à reconnaître un joueur pour ignore, unignore et unpunish, et à la date du webhook
-  joueurs-connus:
-    # Table du registre, préfixée par sa base
-    table: "minecraft.sh_track_firstseen"
-  # Base partagée par tous les serveurs : listes dans la table votepunish_players (list, uuid, name, since)
-  base-de-donnees:
-    url: "jdbc:mariadb://127.0.0.1:3306/minecraft"
-    utilisateur: shvotepunish
-    mot-de-passe: CHANGE_ME
-    # Délai maximal de connexion et de réponse de la base, en millisecondes. Une base qui ne répond pas ne bloque
-    # jamais une sanction : elle est appliquée quand même.
-    delai-ms: 3000

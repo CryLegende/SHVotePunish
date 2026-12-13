@@ -5,7 +5,6 @@ import org.Cry_Legende.sHVotePunish.data.Storage;
 import org.Cry_Legende.sHVotePunish.managers.ConfigManager;
 import org.Cry_Legende.sHVotePunish.managers.GUIManager;
 import org.Cry_Legende.sHVotePunish.managers.VoteManager;
-import org.Cry_Legende.sHVotePunish.network.NetworkVotes;
 import org.bukkit.Bukkit;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
@@ -16,7 +15,7 @@ import java.util.Locale;
 
 /**
  * Gère la commande /votepunish et son alias : lancer un vote contre un joueur, ou voter. L'administration est dans
- * /shvotepunish ; les anciennes formes /votepunish ignore|unignore|unpunish|import y mènent toujours.
+ * /shvotepunish ; les anciennes formes /votepunish ignore|unignore|unpunish y mènent toujours.
  * Utilise la méthode centralisée hasPermission() du plugin pour toutes les vérifications.
  */
 public class VotePunishCommand implements CommandExecutor {
@@ -62,12 +61,6 @@ public class VotePunishCommand implements CommandExecutor {
             return true;
         }
 
-        // "import" est réservé à l'administration ; pour les autres joueurs c'est un pseudo comme un autre
-        if (first.equals("import") && admin.can(player, "import")) {
-            admin.run(player, "import", args);
-            return true;
-        }
-
         // --- Processus principal ---
         if (!plugin.hasPermission(player, configManager.getUsePermission())) {
             player.sendMessage(configManager.getNoPermissionMessage());
@@ -81,11 +74,6 @@ public class VotePunishCommand implements CommandExecutor {
 
         Player target = Bukkit.getPlayerExact(args[0]);
         if (target == null) {
-            // Avec SHNetwork, le joueur peut être sur un autre serveur : le serveur qui le porte vérifie et répond
-            NetworkVotes network = plugin.getNetworkVotes();
-            if (network != null && network.handleRemote(player, args[0])) {
-                return true;
-            }
             player.sendMessage(configManager.getPlayerNotFoundMessage());
             return true;
         }

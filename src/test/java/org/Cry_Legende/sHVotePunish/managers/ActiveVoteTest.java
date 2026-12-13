@@ -2,8 +2,6 @@ package org.Cry_Legende.sHVotePunish.managers;
 
 import org.junit.jupiter.api.Test;
 
-import java.util.LinkedHashMap;
-import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -74,22 +72,6 @@ class ActiveVoteTest {
         assertTrue(pool.awaitTermination(10, TimeUnit.SECONDS));
         assertEquals(voters, firstTimes.get());
         assertEquals(voters + 1, vote.getCurrentVotes());
-    }
-
-    @Test
-    void mirrorVotersFollowTheOwnerWithoutBeingEmptyInBetween() {
-        VoteManager.ActiveVote copy = vote(3);
-        UUID kept = UUID.randomUUID();
-        UUID gone = UUID.randomUUID();
-        copy.addVoter(gone, "Parti");
-        Map<UUID, String> fresh = new LinkedHashMap<>();
-        fresh.put(kept, "Reste");
-        fresh.put(copy.getInitiatorUUID(), "Initiateur");
-        copy.replaceVoters(fresh);
-        assertTrue(copy.hasVoted(kept));
-        assertFalse(copy.hasVoted(gone));
-        assertEquals("Reste", copy.nameOf(kept));
-        assertEquals(2, copy.getCurrentVotes());
     }
 
     @Test

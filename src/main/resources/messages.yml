@@ -31,10 +31,6 @@ player_already_punished: "&7&l« &c&lSGuard &8&l» &fCe joueur a déjà été sa
 admin_unpunish: "&7&l« &c&lSGuard &8&l» &aLe joueur {player} peut de nouveau être la cible d'un vote."
 admin_ignore_add: "&7&l« &c&lSGuard &8&l» &7Les votes de &e{player}&7 seront désormais ignorés."
 admin_ignore_remove: "&7&l« &a&lSGuard &8&l» &7Les votes de &e{player}&7 seront de nouveau comptabilisés."
-unknown_player_network: "&7&l« &c&lSGuard &8&l» &cLe joueur &e{player}&c n'a jamais été vu sur le réseau."
-import_success: "&7&l« &a&lSGuard &8&l» &a{imported}&7 joueurs importés dans la base du réseau (&a{present}&7 déjà présents)."
-import_unavailable: "&7&l« &6&lSGuard &8&l» &7L'importation ne sert qu'&6avec SHNetwork&7 : ce serveur garde les listes dans ses fichiers."
-import_error: "&7&l« &c&lSGuard &8&l» &7Importation &céchouée&7 : base injoignable, voir la console."
 log_vote_start: "[VOTE START] Initiator: {initiator}, Target: {target}"
 log_player_vote: "[PLAYER VOTE] Voter: {voter}, Target: {target}"
 log_vote_end: "[VOTE END] Target: {target}, Outcome: {outcome}, Votes: {current}/{required}"
@@ -77,7 +73,6 @@ player_never_seen: "&7&l« &c&lSGuard &8&l» &cLe joueur '{player}' n'a jamais �
 # /shvotepunish reload. {file} : fichier illisible, {error} : cause (l'ancienne configuration reste en place)
 reload_done: "&7&l« &a&lSGuard &8&l» &7Configuration et messages rechargés."
 reload_error: "&7&l« &c&lSGuard &8&l» &cRechargement annulé, {file} est illisible : &7{error}"
-reload_restart: "&7&l« &6&lSGuard &8&l» &7La section &6reseau &7ne se lit qu'au démarrage : &6redémarrage nécessaire &7pour la changer."
 
 # /shvotepunish list <ignored|punished>. {list} : nom de la liste, {count}, {page}, {pages}, {name}, {uuid}
 list_usage: "&7&l« &c&lSGuard &8&l» &cUtilisation : /shvotepunish list <ignored|punished> [page]"

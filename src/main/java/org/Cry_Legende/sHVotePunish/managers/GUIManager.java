@@ -47,7 +47,7 @@ public class GUIManager {
     }
 
     /**
-     * Ouvre le menu de confirmation, la cible pouvant être sur un autre serveur (mode réseau).
+     * Ouvre le menu de confirmation.
      *
      * @param initiator  Le joueur qui lance la commande.
      * @param targetId   UUID du joueur ciblé par le vote.
@@ -107,8 +107,8 @@ public class GUIManager {
      * @param vote   L'instance du vote en cours.
      */
     public void updateVoteMenu(Player viewer, Inventory inv, VoteManager.ActiveVote vote) {
-        // Sans réseau, un vote dont la cible n'est plus là n'a plus de menu. Avec SHNetwork, la cible peut être sur un autre serveur.
-        if (!vote.isNetworked() && Bukkit.getPlayer(vote.getTargetUUID()) == null) return;
+        // Un vote dont la cible n'est plus là n'a plus de menu
+        if (Bukkit.getPlayer(vote.getTargetUUID()) == null) return;
 
         // Tête du joueur avec les stats du vote
         List<String> lore = configManager.getVoteMenuPlayerHeadLore().stream()
@@ -174,7 +174,7 @@ public class GUIManager {
         return item;
     }
 
-    /** Tête du joueur avec son skin, qu'il soit sur ce serveur ou sur un autre (cible d'un vote réseau). */
+    /** Tête du joueur avec son skin, qu'il soit sur ce serveur ou non. */
     private ItemStack createPlayerHead(UUID id, String name, String title, List<String> lore) {
         ItemStack item = new ItemStack(Material.PLAYER_HEAD, 1);
         SkullMeta meta = (SkullMeta) item.getItemMeta();

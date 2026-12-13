@@ -83,10 +83,6 @@ public class ConfigManager {
     private volatile String adminIgnoreRemove;
     private volatile String playerAlreadyPunished; // NOUVEAU
     private volatile String adminUnpunish;         // NOUVEAU
-    private volatile String importSuccess;
-    private volatile String importUnavailable;
-    private volatile String importError;
-    private volatile String unknownPlayerNetwork;
 
     // Logs
     private volatile String logVoteStart;
@@ -269,11 +265,6 @@ public class ConfigManager {
         adminIgnoreRemove = prefix + translateColors(messages.getString("admin_ignore_remove"));
         playerAlreadyPunished = prefix + translateColors(messages.getString("player_already_punished"));
         adminUnpunish = prefix + translateColors(messages.getString("admin_unpunish"));
-        // Mode réseau (SHNetwork)
-        importSuccess = prefix + translateColors(messages.getString("import_success"));
-        importUnavailable = prefix + translateColors(messages.getString("import_unavailable"));
-        importError = prefix + translateColors(messages.getString("import_error"));
-        unknownPlayerNetwork = prefix + translateColors(messages.getString("unknown_player_network"));
 
         // Logs
         logVoteStart = messages.getString("log_vote_start");
@@ -502,22 +493,6 @@ public class ConfigManager {
     public String getAdminUnpunishMessage() {
         return adminUnpunish;
     }                 // NOUVEAU
-
-    public String getImportSuccessMessage() {
-        return importSuccess;
-    }
-
-    public String getImportUnavailableMessage() {
-        return importUnavailable;
-    }
-
-    public String getImportErrorMessage() {
-        return importError;
-    }
-
-    public String getUnknownPlayerNetworkMessage() {
-        return unknownPlayerNetwork;
-    }
 
     // Logs
     public String getLogVoteStart() {
