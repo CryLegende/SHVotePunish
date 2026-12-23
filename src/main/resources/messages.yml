@@ -45,7 +45,7 @@ refus_temps_de_jeu_vote: "&7&l« &c&lSGuard &8&l» &7Il faut un peu plus de &cte
 refus_delai_lancement: "&7&l« &c&lSGuard &8&l» &7Tu viens déjà de lancer un vote, &cpatiente &7un peu."
 refus_delai_echec: "&7&l« &c&lSGuard &8&l» &7Ton dernier vote a échoué, &cpatiente &7avant d'en lancer un autre."
 refus_limite_jour: "&7&l« &c&lSGuard &8&l» &7Tu as lancé &cassez de votes &7aujourd'hui."
-refus_meme_ip: "&7&l« &c&lSGuard &8&l» &7Un vote a déjà été donné &cdepuis ta connexion&7."
+refus_meme_ip: "&7&l« &c&lSGuard &8&l» &7Un vote a déjà été donné &cdepuis votre connexion&7."
 # Menu de vote : {message} est un message récent de la cible
 menu_dernier_message: "&8» &7{message}"
 menu_message_bloque: "&8» &c(message bloqué par le filtre)"
