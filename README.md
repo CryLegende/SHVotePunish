@@ -30,6 +30,9 @@ Section `protections` du `config.yml` :
 
 Le staff (`permissions.admin`) n'est pas soumis aux garde-fous.
 
+Après un vote réussi, le joueur ne peut pas être visé de nouveau pendant `protection-apres-sanction-jours` jours (7 ;
+0 : jamais protégé ; -1 : pour toujours). Une sanction enregistrée sans date compte comme ancienne.
+
 ## Dépendances
 
 - Obligatoires : `Vault`

@@ -1,5 +1,8 @@
 package org.Cry_Legende.sHVotePunish.data;
 
+import java.util.logging.Logger;
+import java.util.HashMap;
+import java.util.Map;
 import org.Cry_Legende.sHVotePunish.SHVotePunish;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -30,7 +33,7 @@ public class Storage {
     // Utiliser des Sets pour des recherches rapides (O(1) en moyenne).
     // Ensembles sûrs entre fils.
     private final Set<UUID> ignoredPlayers = ConcurrentHashMap.newKeySet();
-    private final Set<UUID> punishedPlayers = ConcurrentHashMap.newKeySet(); // NOUVEAU: Cache pour les joueurs sanctionnés
+    private final Map<UUID, Long> punishedPlayers = new ConcurrentHashMap<>(); // date de la sanction, 0 si inconnue
 
     public Storage(SHVotePunish plugin) {
         this.plugin = plugin;
@@ -85,16 +88,44 @@ public class Storage {
             }
         }
 
-        // NOUVEAU: Charger les joueurs sanctionnés
         punishedPlayers.clear();
-        List<String> punishedUuidsAsString = punishedConfig.getStringList("punished-players");
-        for (String uuidStr : punishedUuidsAsString) {
+        punishedPlayers.putAll(readPunished(punishedConfig, plugin.getLogger()));
+    }
+
+    /**
+     * punished_players.yml : la liste « punished-players » (UUID) et la date de chaque sanction dans « punished-dates ».
+     * Une entrée sans date vaut 0 : sanction ancienne.
+     */
+    static Map<UUID, Long> readPunished(FileConfiguration file, Logger logger) {
+        Map<UUID, Long> read = new HashMap<>();
+        for (String uuidStr : file.getStringList("punished-players")) {
             try {
-                punishedPlayers.add(UUID.fromString(uuidStr));
+                read.put(UUID.fromString(uuidStr), file.getLong("punished-dates." + uuidStr, 0L));
             } catch (IllegalArgumentException e) {
-                plugin.getLogger().warning("UUID invalide '" + uuidStr + "' trouvé dans punished_players.yml.");
+                logger.warning("UUID invalide '" + uuidStr + "' trouvé dans punished_players.yml.");
             }
         }
+        return read;
+    }
+
+    static void writePunished(FileConfiguration file, Map<UUID, Long> punished) {
+        file.set("punished-players", punished.keySet().stream().map(UUID::toString).collect(Collectors.toList()));
+        file.set("punished-dates", null);
+        punished.forEach((uuid, date) -> {
+            if (date > 0) file.set("punished-dates." + uuid, date);
+        });
+    }
+
+    /**
+     * La sanction protège-t-elle encore d'un nouveau vote ?
+     *
+     * @param date date de la sanction (null : jamais sanctionné ; 0 : ancienne, date inconnue)
+     * @param days jours de protection ; 0 = jamais, -1 = pour toujours
+     */
+    static boolean stillProtected(Long date, int days, long now) {
+        if (date == null || days == 0) return false;
+        if (days < 0) return true;
+        return date > 0 && now - date < days * 86_400_000L;
     }
 
     /**
@@ -113,15 +144,8 @@ public class Storage {
         }
     }
 
-    /**
-     * NOUVEAU: Sauvegarde la liste des joueurs sanctionnés dans le fichier.
-     */
-    private void savePunished() {
-        List<String> punishedUuidsAsString = punishedPlayers.stream()
-            .map(UUID::toString)
-            .collect(Collectors.toList());
-
-        punishedConfig.set("punished-players", punishedUuidsAsString);
+    private synchronized void savePunished() {
+        writePunished(punishedConfig, punishedPlayers);
         try {
             punishedConfig.save(punishedFile);
         } catch (IOException e) {
@@ -158,7 +182,7 @@ public class Storage {
 
     /** Copie de la liste des joueurs déjà sanctionnés. */
     public Set<UUID> getPunishedPlayers() {
-        return Set.copyOf(punishedPlayers);
+        return Set.copyOf(punishedPlayers.keySet());
     }
 
 
@@ -174,9 +198,8 @@ public class Storage {
     }
 
     public void addPunishedPlayer(UUID uuid, String name) {
-        if (punishedPlayers.add(uuid)) {
-            savePunished();
-        }
+        punishedPlayers.put(uuid, System.currentTimeMillis());
+        savePunished();
     }
 
     /**
@@ -185,18 +208,14 @@ public class Storage {
      * @param uuid L'UUID du joueur à retirer.
      */
     public void removePunishedPlayer(UUID uuid) {
-        if (punishedPlayers.remove(uuid)) {
+        if (punishedPlayers.remove(uuid) != null) {
             savePunished();
         }
     }
 
-    /**
-     * Vérifie si un joueur a déjà été sanctionné par un vote.
-     *
-     * @param uuid L'UUID du joueur à vérifier.
-     * @return true si le joueur est dans la liste, false sinon.
-     */
+    /** Vrai tant que la sanction de ce joueur le protège d'un nouveau vote (protection-apres-sanction-jours). */
     public boolean isPlayerPunished(UUID uuid) {
-        return punishedPlayers.contains(uuid);
+        return stillProtected(punishedPlayers.get(uuid),
+            plugin.getConfig().getInt("protections.protection-apres-sanction-jours", 7), System.currentTimeMillis());
     }
 }

@@ -196,6 +196,9 @@ protections:
   lancements-par-jour: 3
   # Un seul vote par adresse IP dans un même vote (les doubles comptes ne votent pas deux fois).
   un-vote-par-ip: true
+  # Après un vote réussi, jours pendant lesquels ce joueur ne peut pas être visé de nouveau
+  # (0 : jamais protégé ; -1 : pour toujours). Une sanction enregistrée sans date compte comme ancienne.
+  protection-apres-sanction-jours: 7
 
 # Joueurs qui ne peuvent jamais être la cible d'un vote, même sans permission de bypass.
 blacklisted_players:
