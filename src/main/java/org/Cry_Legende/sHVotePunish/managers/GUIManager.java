@@ -107,9 +107,6 @@ public class GUIManager {
      * @param vote   L'instance du vote en cours.
      */
     public void updateVoteMenu(Player viewer, Inventory inv, VoteManager.ActiveVote vote) {
-        // Un vote dont la cible n'est plus là n'a plus de menu
-        if (Bukkit.getPlayer(vote.getTargetUUID()) == null) return;
-
         // Tête du joueur avec les stats du vote
         List<String> lore = configManager.getVoteMenuPlayerHeadLore().stream()
             .flatMap(line -> line.contains("{derniers_messages}") ? derniersMessages(vote).stream() : java.util.stream.Stream.of(line))

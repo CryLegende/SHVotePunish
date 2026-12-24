@@ -75,6 +75,15 @@ class ActiveVoteTest {
     }
 
     @Test
+    void targetLeavingIsNotedOnce() {
+        VoteManager.ActiveVote vote = vote(3);
+        assertFalse(vote.hasTargetLeft());
+        assertTrue(vote.markTargetLeft());
+        assertFalse(vote.markTargetLeft());
+        assertTrue(vote.hasTargetLeft());
+    }
+
+    @Test
     void oneVotePerAddress() {
         VoteManager.ActiveVote vote = vote(3);
         assertTrue(vote.ajouterIp("203.0.113.7"));

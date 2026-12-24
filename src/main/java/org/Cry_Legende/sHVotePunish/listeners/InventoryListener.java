@@ -90,9 +90,7 @@ public class InventoryListener implements Listener {
                     if (targetUUIDString == null) return;
 
                     UUID targetId = UUID.fromString(targetUUIDString);
-                    Player target = Bukkit.getPlayer(targetId);
-                    // Une cible absente a mis fin au vote
-                    if (target == null || !voteManager.isVoteInProgress(targetId)) {
+                    if (!voteManager.isVoteInProgress(targetId)) {
                         player.sendMessage(plugin.getConfigManager().get("vote_ended"));
                         player.closeInventory();
                         return;

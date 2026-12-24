@@ -39,12 +39,12 @@ log_vote_end: "[VOTE END] Target: {target}, Outcome: {outcome}, Votes: {current}
 # --- /votepunish et /shvotepunish ---
 
 # --- Garde-fous (section protections de config.yml) ---
-refus_staff_connecte: "&7&l« &6&lSGuard &8&l» &7Un membre du &6staff &7est connecté : signale le joueur avec [/report <pseudo>]."
+refus_staff_connecte: "&7&l« &6&lSGuard &8&l» &7Un membre du &6staff &7est connecté : signalez le joueur avec [/signaler <pseudo>]."
 refus_temps_de_jeu: "&7&l« &c&lSGuard &8&l» &7Il faut un peu plus de &ctemps de jeu &7pour lancer un vote."
 refus_temps_de_jeu_vote: "&7&l« &c&lSGuard &8&l» &7Il faut un peu plus de &ctemps de jeu &7pour voter."
-refus_delai_lancement: "&7&l« &c&lSGuard &8&l» &7Tu viens déjà de lancer un vote, &cpatiente &7un peu."
-refus_delai_echec: "&7&l« &c&lSGuard &8&l» &7Ton dernier vote a échoué, &cpatiente &7avant d'en lancer un autre."
-refus_limite_jour: "&7&l« &c&lSGuard &8&l» &7Tu as lancé &cassez de votes &7aujourd'hui."
+refus_delai_lancement: "&7&l« &c&lSGuard &8&l» &7Vous venez déjà de lancer un vote, &cpatientez &7un peu."
+refus_delai_echec: "&7&l« &c&lSGuard &8&l» &7Votre dernier vote a échoué, &cpatientez &7avant d'en lancer un autre."
+refus_limite_jour: "&7&l« &c&lSGuard &8&l» &7Vous avez lancé &cassez de votes &7aujourd'hui."
 refus_meme_ip: "&7&l« &c&lSGuard &8&l» &7Un vote a déjà été donné &cdepuis votre connexion&7."
 # Menu de vote : {message} est un message récent de la cible
 menu_dernier_message: "&8» &7{message}"
@@ -60,8 +60,8 @@ not_allowed_to_vote: "&7&l« &c&lSGuard &8&l» &cVous n'êtes pas autorisé à p
 vote_not_found: "&7&l« &c&lSGuard &8&l» &cErreur: Le vote en cours n'a pas pu être trouvé. Il a peut-être expiré."
 vote_ended: "&7&l« &c&lSGuard &8&l» &cCe vote est terminé."
 vote_registered: "&7&l« &a&lSGuard &8&l» &aVotre vote a été enregistré !"
-# {player} : joueur visé, parti pendant le vote
-vote_cancelled_disconnect: "&7&l« &c&lSGuard &8&l» &cLe vote contre &e{player}&c a été annulé car il s'est déconnecté."
+# {player} : joueur visé, parti pendant le vote. Dit une fois à ceux qui ont déjà voté ; le vote continue.
+vote_target_left: "&7&l« &6&lSGuard &8&l» &e{player} &7est parti : le vote &6continue&7."
 
 # /shvotepunish sans argument ou avec une sous-commande inconnue. {subcommands} : celles que l'expéditeur peut utiliser
 admin_usage: "&7&l« &c&lSGuard &8&l» &cUtilisation : /shvotepunish <{subcommands}>"

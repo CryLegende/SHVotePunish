@@ -20,8 +20,8 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedDeque;
 
 /**
- * Garde les derniers messages de chaque joueur (pour le webhook et le menu de vote) et annule le vote d'une cible qui
- * se déconnecte. Les messages refusés par le filtre du chat sont gardés aussi, marqués comme bloqués.
+ * Garde les derniers messages de chaque joueur (pour le webhook et le menu de vote) ; ceux d'une cible qui se
+ * déconnecte restent jusqu'à la fin du vote. Les messages refusés par le filtre du chat sont gardés aussi, marqués comme bloqués.
  */
 public class PlayerListener implements Listener {
 
@@ -63,14 +63,18 @@ public class PlayerListener implements Listener {
         Player player = event.getPlayer();
         UUID playerUUID = player.getUniqueId();
 
-        // Si le joueur qui se déconnecte est la cible d'un vote, on annule le vote.
+        // La cible d'un vote ne lui échappe pas en partant : le vote continue, avec ses derniers messages
         VoteManager.ActiveVote vote = voteManager.getActiveVote(playerUUID);
         if (vote != null) {
-            // Un vote que la cible fuit n'est pas un vote perdu : l'initiateur n'en est pas pénalisé
-            voteManager.endVote(vote, VoteManager.Outcome.LEFT);
+            voteManager.targetLeft(vote);
+        } else {
+            recentMessages.remove(playerUUID);
         }
+    }
 
-        recentMessages.remove(playerUUID);
+    /** Oublie les messages d'un joueur parti, une fois le vote contre lui terminé. */
+    public void forget(UUID uuid) {
+        recentMessages.remove(uuid);
     }
 
     /** Derniers messages pour le webhook du staff, messages bloqués compris (marqués). */

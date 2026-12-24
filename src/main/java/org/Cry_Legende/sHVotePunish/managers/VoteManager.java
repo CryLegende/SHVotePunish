@@ -19,11 +19,6 @@ import java.util.stream.Collectors;
 
 public class VoteManager {
 
-    /** Issue d'un vote. LEFT : la cible a quitté avant la fin. */
-    public enum Outcome {
-        SUCCESS, FAIL, LEFT
-    }
-
     private static final String LOG_FILE = "votes";
 
     private final SHVotePunish plugin;
@@ -91,14 +86,27 @@ public class VoteManager {
         }
     }
 
-    public void endVote(ActiveVote vote, boolean success) {
-        endVote(vote, success ? Outcome.SUCCESS : Outcome.FAIL);
+    /** La cible s'en va : le vote continue jusqu'à son terme, ses votants en sont prévenus une fois. */
+    public void targetLeft(ActiveVote vote) {
+        if (!vote.markTargetLeft()) return;
+        String message = plugin.getConfigManager().get("vote_target_left", "player", vote.getTargetName());
+        for (UUID voterId : vote.getVoters()) {
+            Player voter = Bukkit.getPlayer(voterId);
+            if (voter != null && !voterId.equals(vote.getTargetUUID())) voter.sendMessage(Texte.composant(message));
+        }
     }
 
-    public void endVote(ActiveVote vote, Outcome outcome) {
-        // Une seule fin par vote, quel que soit ce qui la déclenche (dernier vote, délai, départ de la cible)
+    /** Le vote en cours contre ce pseudo, cible partie comprise ; null sinon. */
+    public ActiveVote findVote(String targetName) {
+        for (ActiveVote vote : activeVotes.values()) {
+            if (vote.getTargetName().equalsIgnoreCase(targetName)) return vote;
+        }
+        return null;
+    }
+
+    public void endVote(ActiveVote vote, boolean success) {
+        // Une seule fin par vote, quel que soit ce qui la déclenche (dernier vote, délai)
         if (!activeVotes.remove(vote.getTargetUUID(), vote)) return;
-        boolean success = outcome == Outcome.SUCCESS;
         if (vote.getExpirationTask() != null) vote.getExpirationTask().cancel();
 
         ConfigManager cfg = plugin.getConfigManager();
@@ -120,17 +128,20 @@ public class VoteManager {
         if (success) {
             applySuccess(vote);
         } else {
-            announceEnd(outcome, vote.getTargetName());
-            if (outcome == Outcome.FAIL) plugin.getProtections().noterEchec(vote.getInitiatorUUID());
+            announceEnd(false, vote.getTargetName());
+            // Une cible partie en cours de route : celui qui a lancé le vote n'en est pas pénalisé
+            if (!vote.hasTargetLeft()) plugin.getProtections().noterEchec(vote.getInitiatorUUID());
         }
 
         closeViewers(vote);
+        // Les messages gardés d'un absent ne servaient plus qu'à ce vote
+        if (Bukkit.getPlayer(vote.getTargetUUID()) == null) plugin.getPlayerListener().forget(vote.getTargetUUID());
     }
 
     /** Vote réussi : annonce, liste des sanctionnés, commande de sanction et webhook. */
     private void applySuccess(ActiveVote vote) {
         ConfigManager cfg = plugin.getConfigManager();
-        announceEnd(Outcome.SUCCESS, vote.getTargetName());
+        announceEnd(true, vote.getTargetName());
 
         // NOUVEAU: Ajoute le joueur à la liste des joueurs déjà sanctionnés
         plugin.getStorage().addPunishedPlayer(vote.getTargetUUID(), vote.getTargetName());
@@ -178,26 +189,15 @@ public class VoteManager {
         diffuser(broadcastMessage);
     }
 
-    public void announceEnd(Outcome outcome, String targetName) {
+    public void announceEnd(boolean success, String targetName) {
         ConfigManager cfg = plugin.getConfigManager();
-        if (outcome == Outcome.SUCCESS) {
-            diffuser(cfg.getVoteSuccessMessage().replace("{player}", targetName));
-            return;
-        }
-        diffuser(cfg.getVoteFailMessage().replace("{player}", targetName));
-        if (outcome == Outcome.LEFT) {
-            diffuser(cancelledMessage(targetName));
-        }
+        String message = success ? cfg.getVoteSuccessMessage() : cfg.getVoteFailMessage();
+        diffuser(message.replace("{player}", targetName));
     }
 
     /** Annonce à tous les joueurs et à la console (texte aux codes §). */
     private static void diffuser(String texte) {
         Bukkit.broadcast(Texte.composant(texte));
-    }
-
-    /** Texte annoncé quand la cible se déconnecte pendant le vote. */
-    public String cancelledMessage(String targetName) {
-        return plugin.getConfigManager().get("vote_cancelled_disconnect", "player", targetName);
     }
 
     private void closeViewers(ActiveVote vote) {
@@ -327,6 +327,7 @@ public class VoteManager {
         private final Set<UUID> viewers = ConcurrentHashMap.newKeySet();
         private final Set<String> ips = java.util.concurrent.ConcurrentHashMap.newKeySet();
         private volatile BukkitTask expirationTask;
+        private volatile boolean targetLeft;
 
         public ActiveVote(UUID initiatorUUID, String initiatorName, UUID targetUUID, String targetName, int requiredVotes) {
             this.initiatorUUID = initiatorUUID;
@@ -352,6 +353,18 @@ public class VoteManager {
         /** Note l'adresse IP d'un votant ; faux si elle a déjà voté dans ce vote (double compte). */
         public boolean ajouterIp(String ip) {
             return ips.add(ip);
+        }
+
+        /** Note le départ de la cible ; vrai la première fois seulement. */
+        public synchronized boolean markTargetLeft() {
+            if (targetLeft) return false;
+            targetLeft = true;
+            return true;
+        }
+
+        /** La cible a quitté le serveur au moins une fois pendant ce vote. */
+        public boolean hasTargetLeft() {
+            return targetLeft;
         }
 
         public boolean hasVoted(UUID voterUUID) {

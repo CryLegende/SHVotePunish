@@ -74,6 +74,12 @@ public class VotePunishCommand implements CommandExecutor {
 
         Player target = Bukkit.getPlayerExact(args[0]);
         if (target == null) {
+            // Cible partie pendant son vote : il se rejoint encore par son pseudo
+            VoteManager.ActiveVote pending = voteManager.findVote(args[0]);
+            if (pending != null) {
+                guiManager.openVoteMenu(player, pending);
+                return true;
+            }
             player.sendMessage(configManager.getPlayerNotFoundMessage());
             return true;
         }

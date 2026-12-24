@@ -18,11 +18,13 @@ Un système de sanction par vote communautaire.
 
 Utilisé sur : **Opale**.
 
+Une cible qui se déconnecte n'arrête pas le vote : il continue jusqu'à son terme (sanction à trois voix, sinon il expire), `/votepunish <pseudo>` l'ouvre toujours, et un échec ne pénalise pas celui qui l'a lancé. Lancer un nouveau vote contre un absent reste refusé.
+
 ## Garde-fous
 
 Section `protections` du `config.yml` :
 
-- **Staff connecté** : un vote ne peut pas être lancé quand un membre du staff actif (inactif depuis moins de `staff-actif-minutes`, vanish compris) est sur le serveur ; `/votepunish` renvoie vers `/report`.
+- **Staff connecté** : un vote ne peut pas être lancé quand un membre du staff actif (inactif depuis moins de `staff-actif-minutes`, vanish compris) est sur le serveur ; `/votepunish` renvoie vers `/signaler`.
 - **Temps de jeu** : minimum pour lancer un vote (`temps-de-jeu-lancer-minutes`) et pour voter (`temps-de-jeu-voter-minutes`).
 - **Délais** : entre deux votes lancés par un même joueur, et plus long après un vote qu'il a lancé et qui a échoué ; plafond de lancements par 24 heures.
 - **Un vote par IP** : un double compte sur la même connexion ne vote pas deux fois (l'initiateur compte dès le lancement).
