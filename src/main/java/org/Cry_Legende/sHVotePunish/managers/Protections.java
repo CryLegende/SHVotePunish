@@ -36,7 +36,14 @@ public final class Protections {
     /** Clé de messages.yml qui explique pourquoi ce joueur ne peut pas lancer de vote, ou null. */
     public String refusLancement(Player initiateur) {
         if (plugin.hasPermission(initiateur, plugin.getConfigManager().getAdminPermission())) return null;
-        if (config().getBoolean("protections.bloquer-si-staff-connecte", true) && staffConnecte()) return "refus_staff_connecte";
+        // Ce qui tient au joueur d'abord : sinon la réponse changerait dès qu'un membre du staff, même invisible, est là
+        String refus = refusDuJoueur(initiateur);
+        if (refus != null) return refus;
+        return config().getBoolean("protections.bloquer-si-staff-connecte", true) && staffConnecte() ? "refus_staff_connecte" : null;
+    }
+
+    /** Temps de jeu, délais et plafond de celui qui lance : clé de messages.yml du refus, ou null. */
+    private String refusDuJoueur(Player initiateur) {
         if (minutesDeJeu(initiateur) < config().getInt("protections.temps-de-jeu-lancer-minutes", 120)) return "refus_temps_de_jeu";
         long maintenant = System.currentTimeMillis();
         Long echec = echecs.get(initiateur.getUniqueId());

@@ -40,7 +40,8 @@ log_vote_failure: "FAILURE"
 log_vote_voters: " | Votants: [{voters}]"
 
 # --- Garde-fous (section protections de config.yml) ---
-refus_staff_connecte: "&7&l« &6&lSGuard &8&l» &7Un membre du &6staff &7est connecté : signalez le joueur avec [/signaler <pseudo>]."
+# Un membre du staff est connecté, souvent invisible : ce texte ne doit pas le laisser deviner.
+refus_staff_connecte: "&7&l« &6&lSGuard &8&l» &7Le vote n'est &6pas disponible &7pour le moment : signalez le joueur avec [/signaler <pseudo>]."
 refus_temps_de_jeu: "&7&l« &c&lSGuard &8&l» &7Il faut un peu plus de &ctemps de jeu &7pour lancer un vote."
 refus_temps_de_jeu_vote: "&7&l« &c&lSGuard &8&l» &7Il faut un peu plus de &ctemps de jeu &7pour voter."
 refus_delai_lancement: "&7&l« &c&lSGuard &8&l» &7Vous venez déjà de lancer un vote, &cpatientez &7un peu."

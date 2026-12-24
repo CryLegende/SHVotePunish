@@ -63,7 +63,7 @@ confirmation_menu:
     lore:
       - "&4ᴀᴛᴛᴇɴᴛɪᴏɴ ᴛᴏᴜᴛ ᴀʙᴜѕ ѕᴇʀᴀ ѕᴀɴᴄᴛɪᴏɴɴᴇ"
       - ""
-      - "&7&l« &cAucun staff de connecté ? &8&l»"
+      - "&7&l« &cInsultes ou spam dans le chat ? &8&l»"
       - "&8• &7Votez pour sanctionner temporairement &c{player}&7."
       - ""
       - "&8• &7Si le vote réussit, il sera mis en sourdine"
@@ -100,7 +100,7 @@ vote_menu:
   player_head_lore:
     - "&4ᴀᴛᴛᴇɴᴛɪᴏɴ ᴛᴏᴜᴛ ᴀʙᴜѕ ѕᴇʀᴀ ѕᴀɴᴄᴛɪᴏɴɴᴇ"
     - ""
-    - "&7&l« &cAucun staff de connecté ? &8&l»"
+    - "&7&l« &cInsultes ou spam dans le chat ? &8&l»"
     - "&8• &7Votez pour sanctionner temporairement &c{player}&7."
     - ""
     - "&8• &7Si le vote réussit, il sera mis en sourdine"
@@ -180,7 +180,7 @@ permissions:
 # Garde-fous des votes.
 protections:
   # Votes refusés quand un membre du staff (permission-staff) est connecté sur le serveur, vanish compris :
-  # /votepunish renvoie alors vers /signaler.
+  # /votepunish répond que le vote n'est pas disponible, sans dire pourquoi, et renvoie vers /signaler.
   bloquer-si-staff-connecte: true
   permission-staff: "shvotepunish.staff"
   # Un membre du staff inactif depuis ce nombre de minutes ne compte pas (0 : il compte toujours).

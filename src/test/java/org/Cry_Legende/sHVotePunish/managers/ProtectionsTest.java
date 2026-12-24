@@ -1,10 +1,14 @@
 package org.Cry_Legende.sHVotePunish.managers;
 
+import org.bukkit.configuration.file.YamlConfiguration;
 import org.junit.jupiter.api.Test;
 
+import java.io.InputStreamReader;
 import java.net.InetAddress;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayDeque;
 import java.util.Deque;
+import java.util.Locale;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -74,6 +78,26 @@ class ProtectionsTest {
         assertTrue(ConfigManager.adresseReglee("https://discord.com/api/webhooks/1/abc"));
         for (String url : new String[]{"", "https://discord.com/api/webhooks/ID/CHANGE_ME", "VOTRE_URL", "discord.com/api"}) {
             assertFalse(ConfigManager.adresseReglee(url), url);
+        }
+    }
+
+    /** Un membre du staff invisible ne doit pas se deviner aux textes du vote. */
+    @Test
+    void theShippedTextsNeverTellThatStaffIsOnline() throws Exception {
+        YamlConfiguration messages = livre("messages.yml");
+        assertFalse(messages.getString("refus_staff_connecte").toLowerCase(Locale.ROOT).contains("staff"));
+        for (String key : messages.getKeys(false)) {
+            assertFalse(String.valueOf(messages.get(key)).matches("(?is).*staff.{0,12}connecté.*"), key);
+        }
+        YamlConfiguration config = livre("config.yml");
+        for (String menu : new String[]{"confirmation_menu.confirm_item.lore", "vote_menu.player_head_lore"}) {
+            assertFalse(String.join(" ", config.getStringList(menu)).matches("(?is).*staff.{0,12}connecté.*"), menu);
+        }
+    }
+
+    private static YamlConfiguration livre(String nom) throws Exception {
+        try (var lecteur = new InputStreamReader(ProtectionsTest.class.getResourceAsStream("/" + nom), StandardCharsets.UTF_8)) {
+            return YamlConfiguration.loadConfiguration(lecteur);
         }
     }
 
