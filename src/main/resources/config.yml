@@ -40,10 +40,10 @@ vote:
   # Durée en secondes avant qu'un vote n'expire s'il n'atteint pas le nombre requis.
   duration: 120
 
-  # Nombre de votes requis.
+  # Nombre de votes requis, celui du joueur qui lance compris. Jamais moins de 2 : personne ne sanctionne seul.
   # "type" peut être 'FIXED' ou 'PERCENTAGE'.
   # Si 'FIXED', "value" est le nombre de votes nécessaires.
-  # Si 'PERCENTAGE', "value" est le pourcentage de joueurs en ligne (non-AFK) requis.
+  # Si 'PERCENTAGE', "value" est le pourcentage de joueurs en ligne requis.
   required_votes:
     type: 'FIXED'
     value: 3
@@ -121,7 +121,7 @@ discord_webhook:
   # Envoyer un message sur Discord quand un vote réussit.
   enabled: true
 
-  # URL du webhook Discord. Une URL vide ou incorrecte fait échouer l'envoi.
+  # URL du webhook Discord. Tant qu'elle n'est pas réglée, rien n'est envoyé (dit dans la console au chargement).
   url: "https://discord.com/api/webhooks/ID/CHANGE_ME"
 
   # Le nombre maximum de messages récents du joueur à stocker et à afficher.
@@ -156,7 +156,7 @@ discord_webhook:
 
         # Description principale. {punisher_list} sera remplacé par la liste des joueurs ayant voté.
         description: "**Joueurs ayant voté :**\n{punisher_list}"
-        
+
         # Titres des champs de l'embed (le plugin crée lui-même les champs).
         field_title_player: "Joueur sanctionné"
         field_title_first_join: "Première connexion"
@@ -172,7 +172,7 @@ permissions:
   use: "shvotepunish.use"
   # Ne peut pas être la cible d'un vote.
   bypass: "shvotepunish.bypass"
-  # Utiliser /votepunish ignore, unignore et unpunish.
+  # Toutes les sous-commandes de /shvotepunish.
   admin: "shvotepunish.admin"
   # Ne peut pas être la cible d'un vote.
   eligibility_bypass: "shvotepunish.bypass"
@@ -180,7 +180,7 @@ permissions:
 # Garde-fous des votes.
 protections:
   # Votes refusés quand un membre du staff (permission-staff) est connecté sur le serveur, vanish compris :
-  # /votepunish renvoie alors vers /report.
+  # /votepunish renvoie alors vers /signaler.
   bloquer-si-staff-connecte: true
   permission-staff: "shvotepunish.staff"
   # Un membre du staff inactif depuis ce nombre de minutes ne compte pas (0 : il compte toujours).
@@ -194,7 +194,7 @@ protections:
   delai-apres-echec-minutes: 30
   # Votes lancés au plus par un même joueur sur 24 heures (0 pour aucune limite).
   lancements-par-jour: 3
-  # Un seul vote par adresse IP dans un même vote (les doubles comptes ne votent pas deux fois).
+  # Un seul vote par connexion internet dans un même vote (les doubles comptes ne votent pas deux fois).
   un-vote-par-ip: true
   # Après un vote réussi, jours pendant lesquels ce joueur ne peut pas être visé de nouveau
   # (0 : jamais protégé ; -1 : pour toujours). Une sanction enregistrée sans date compte comme ancienne.

@@ -110,7 +110,7 @@ public class AdminCommand implements TabExecutor {
         ConfigManager config = config();
         switch (sub) {
             case "ignore" -> {
-                storage.addIgnoredPlayer(uuid, name);
+                storage.addIgnoredPlayer(uuid);
                 sender.sendMessage(config.getAdminIgnoreAddMessage().replace("{player}", name));
             }
             case "unignore" -> {
@@ -243,7 +243,8 @@ public class AdminCommand implements TabExecutor {
             if (sub.equals("ignore") || sub.equals("unignore") || sub.equals("unpunish") || sub.equals("info")) {
                 List<String> names = new ArrayList<>();
                 for (Player player : Bukkit.getOnlinePlayers()) {
-                    if (player.getName().toLowerCase(Locale.ROOT).startsWith(typed)) {
+                    if (player.getName().toLowerCase(Locale.ROOT).startsWith(typed)
+                        && (!(sender instanceof Player viewer) || viewer.canSee(player))) {
                         names.add(player.getName());
                     }
                 }

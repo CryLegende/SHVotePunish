@@ -55,10 +55,11 @@ public class GUIManager {
      */
     public void openConfirmationMenu(Player initiator, UUID targetId, String targetName) {
         String title = configManager.getConfirmationMenuTitle().replace("{player}", targetName);
-        Inventory inv = Bukkit.createInventory(new ConfirmationGUIHolder(), size("confirmation_menu.size", 27), Texte.composant(title));
+        Inventory inv = Bukkit.createInventory(new ConfirmationGUIHolder(), configManager.menuSize("confirmation_menu.size", 27),
+            Texte.composant(title));
 
         // Tête du joueur cible
-        inv.setItem(slot("confirmation_menu.head_slot", 13), createPlayerHead(targetId, targetName,
+        inv.setItem(slot(inv, "confirmation_menu.head_slot", 13), createPlayerHead(targetId, targetName,
             configManager.menuText("confirmation_menu.head_name", "&e&l{player}", targetName), new ArrayList<>()));
 
         // Bouton Confirmer
@@ -70,7 +71,7 @@ public class GUIManager {
         ItemMeta confirmMeta = confirmItem.getItemMeta();
         confirmMeta.getPersistentDataContainer().set(CONFIRM_BUTTON_KEY, PersistentDataType.STRING, targetId.toString());
         confirmItem.setItemMeta(confirmMeta);
-        inv.setItem(slot("confirmation_menu.confirm_item.slot", 11), confirmItem);
+        inv.setItem(slot(inv, "confirmation_menu.confirm_item.slot", 11), confirmItem);
 
         // Bouton Annuler
         ItemStack cancelItem = createGuiItem(
@@ -78,7 +79,7 @@ public class GUIManager {
             configManager.getCancelItemName(),
             replacePlaceholders(configManager.getCancelItemLore(), targetName)
         );
-        inv.setItem(slot("confirmation_menu.cancel_item.slot", 15), cancelItem);
+        inv.setItem(slot(inv, "confirmation_menu.cancel_item.slot", 15), cancelItem);
 
         initiator.openInventory(inv);
     }
@@ -91,7 +92,7 @@ public class GUIManager {
      */
     public void openVoteMenu(Player player, VoteManager.ActiveVote vote) {
         String title = configManager.getVoteMenuTitle().replace("{player}", vote.getTargetName());
-        Inventory inv = Bukkit.createInventory(new VoteGUIHolder(), size("vote_menu.size", 36), Texte.composant(title));
+        Inventory inv = Bukkit.createInventory(new VoteGUIHolder(), configManager.menuSize("vote_menu.size", 36), Texte.composant(title));
 
         updateVoteMenu(player, inv, vote); // Remplit les items pour ce joueur spécifique
 
@@ -115,11 +116,11 @@ public class GUIManager {
                 .replace("{required_votes}", String.valueOf(vote.getRequiredVotes())))
             .collect(Collectors.toList());
         String target = vote.getTargetName();
-        inv.setItem(slot("vote_menu.head_slot", 13), createPlayerHead(vote.getTargetUUID(), target,
+        inv.setItem(slot(inv, "vote_menu.head_slot", 13), createPlayerHead(vote.getTargetUUID(), target,
             configManager.menuText("vote_menu.head_name", "&eInformations sur {player}", target), lore));
 
         // Bouton pour voter "OUI" ou indiquer que le joueur a déjà voté
-        int voteSlot = slot("vote_menu.vote_slot", 22);
+        int voteSlot = slot(inv, "vote_menu.vote_slot", 22);
         if (vote.hasVoted(viewer.getUniqueId())) {
             ItemStack alreadyVotedItem = createGuiItem(configManager.getVotedItemMaterial(),
                 configManager.menuText("vote_menu.voted_item.name", "&a&lVous avez voté !", target),
@@ -149,15 +150,8 @@ public class GUIManager {
         return lignes;
     }
 
-    /** Taille d'un menu lue dans config.yml : multiple de 9, de 9 à 54. */
-    private int size(String path, int def) {
-        int size = plugin.getConfig().getInt(path, def);
-        return Math.max(9, Math.min(54, size / 9 * 9));
-    }
-
-    /** Case d'un bouton lue dans config.yml. */
-    private int slot(String path, int def) {
-        return plugin.getConfig().getInt(path, def);
+    private int slot(Inventory inv, String path, int def) {
+        return configManager.menuSlot(path, def, inv.getSize());
     }
 
     private ItemStack createGuiItem(Material material, String name, List<String> lore) {

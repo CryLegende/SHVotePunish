@@ -28,10 +28,6 @@ public class VoteManager {
         this.plugin = plugin;
     }
 
-    public void startVote(Player initiator, Player target) {
-        startVote(initiator.getUniqueId(), initiator.getName(), target);
-    }
-
     /**
      * Lance le vote contre un joueur de ce serveur ; seuls le nom et l'UUID de l'initiateur comptent.
      *
@@ -117,12 +113,10 @@ public class VoteManager {
             .filter(Objects::nonNull)
             .collect(Collectors.joining(", "));
 
-        String logMessage = cfg.getLogVoteEnd()
+        String logMessage = cfg.getLogVoteEnd(success, punishers)
             .replace("{target}", vote.getTargetName())
-            .replace("{outcome}", success ? "SUCCESS" : "FAILURE")
             .replace("{current}", String.valueOf(vote.getCurrentVotes()))
-            .replace("{required}", String.valueOf(vote.getRequiredVotes()))
-            + " | Votants: [" + punishers + "]";
+            .replace("{required}", String.valueOf(vote.getRequiredVotes()));
         ActionLog.write(plugin, LOG_FILE, logMessage);
 
         if (success) {
@@ -143,11 +137,16 @@ public class VoteManager {
         ConfigManager cfg = plugin.getConfigManager();
         announceEnd(true, vote.getTargetName());
 
-        // NOUVEAU: Ajoute le joueur à la liste des joueurs déjà sanctionnés
-        plugin.getStorage().addPunishedPlayer(vote.getTargetUUID(), vote.getTargetName());
+        // Protégé d'un nouveau vote pendant les jours réglés
+        plugin.getStorage().addPunishedPlayer(vote.getTargetUUID());
 
         String command = cfg.getCommandOnSuccess().replace("{player}", vote.getTargetName()).replace("{uuid}", vote.getTargetUUID().toString());
-        Bukkit.getScheduler().runTask(plugin, () -> Bukkit.dispatchCommand(Bukkit.getConsoleSender(), command));
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            if (!Bukkit.dispatchCommand(Bukkit.getConsoleSender(), command)) {
+                plugin.getLogger().severe("Vote réussi contre " + vote.getTargetName() + ", mais la commande de sanction est inconnue"
+                    + " (vote.command_on_success dans config.yml) : " + command);
+            }
+        });
 
         if (cfg.isWebhookEnabled()) {
             try {
@@ -163,7 +162,6 @@ public class VoteManager {
         ConfigManager cfg = plugin.getConfigManager();
         if (!cfg.isWebhookEnabled() || !plugin.getConfig().getBoolean("discord_webhook.au_lancement", true)) return;
         String url = cfg.getWebhookUrl();
-        if (url == null || url.isEmpty() || url.contains("CHANGE_ME")) return;
         String contenu = cfg.text("webhook_lancement").replace("{initiator}", initiatorName).replace("{target}", targetName);
         Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
             try {
@@ -228,11 +226,7 @@ public class VoteManager {
 
     private void sendDiscordWebhook(ActiveVote vote) {
         ConfigManager cfg = plugin.getConfigManager();
-        if (cfg.getWebhookUrl() == null || cfg.getWebhookUrl().isEmpty() || cfg.getWebhookUrl().contains("VOTRE_URL")) {
-            plugin.getLogger().warning("L'URL du Webhook Discord n'est pas configurée. Notification non envoyée.");
-            return;
-        }
-
+        String url = cfg.getWebhookUrl();
         // Lecture des joueurs (hors ligne compris) sur le thread principal ; la tâche asynchrone ne fait que l'envoi
         OfflinePlayer target = Bukkit.getOfflinePlayer(vote.getTargetUUID());
         final String dateFormat = plugin.getConfig().getString("discord_webhook.format_date", "dd/MM/yyyy HH:mm");
@@ -275,7 +269,7 @@ public class VoteManager {
 
                 payload.put("embeds", new JSONArray().put(embed));
 
-                DiscordWebhook webhook = new DiscordWebhook(cfg.getWebhookUrl());
+                DiscordWebhook webhook = new DiscordWebhook(url);
                 webhook.setContent(payload.toString());
                 webhook.execute();
 
@@ -287,20 +281,21 @@ public class VoteManager {
 
     private int calculateRequiredVotes() {
         ConfigManager cfg = plugin.getConfigManager();
-        if (cfg.getRequiredVotesType().equalsIgnoreCase("FIXED")) {
-            return cfg.getRequiredVotesValue();
-        } else {
-            long onlinePlayers = Bukkit.getOnlinePlayers().size();
-            return (int) Math.ceil(onlinePlayers * (double) cfg.getRequiredVotesValue() / 100.0);
-        }
+        return requiredVotes(cfg.getRequiredVotesType(), cfg.getRequiredVotesValue(), Bukkit.getOnlinePlayers().size());
+    }
+
+    /** Voix nécessaires, deux au moins : celui qui lance un vote ne sanctionne jamais seul, même avec 1 ou 1 % dans la config. */
+    static int requiredVotes(String type, int value, int onlinePlayers) {
+        int votes = type.equalsIgnoreCase("FIXED") ? value : (int) Math.ceil(onlinePlayers * (double) value / 100.0);
+        return Math.max(2, votes);
     }
 
     public void cancelAllVotes() {
         activeVotes.values().forEach(vote -> {
             if (vote.getExpirationTask() != null) vote.getExpirationTask().cancel();
+            plugin.getLogger().info("Vote en cours contre " + vote.getTargetName() + " annulé par l'arrêt du plugin.");
         });
         activeVotes.clear();
-        plugin.getLogger().info("Tous les votes en cours ont été annulés.");
     }
 
     public boolean isVoteInProgress(UUID targetUUID) {
@@ -317,7 +312,6 @@ public class VoteManager {
 
     public static class ActiveVote {
         private final UUID initiatorUUID;
-        private final String initiatorName;
         private final UUID targetUUID;
         private final String targetName;
         private final int requiredVotes;
@@ -331,7 +325,6 @@ public class VoteManager {
 
         public ActiveVote(UUID initiatorUUID, String initiatorName, UUID targetUUID, String targetName, int requiredVotes) {
             this.initiatorUUID = initiatorUUID;
-            this.initiatorName = initiatorName;
             this.targetUUID = targetUUID;
             this.targetName = targetName;
             this.requiredVotes = requiredVotes;
@@ -389,10 +382,6 @@ public class VoteManager {
 
         public UUID getInitiatorUUID() {
             return initiatorUUID;
-        }
-
-        public String getInitiatorName() {
-            return initiatorName;
         }
 
         public UUID getTargetUUID() {

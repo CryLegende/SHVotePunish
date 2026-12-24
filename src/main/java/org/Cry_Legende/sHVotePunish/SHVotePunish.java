@@ -78,6 +78,9 @@ public final class SHVotePunish extends JavaPlugin {
         if (this.voteManager != null) {
             this.voteManager.cancelAllVotes();
         }
+        if (this.storage != null) {
+            this.storage.flush();
+        }
     }
 
     @Override
@@ -87,8 +90,13 @@ public final class SHVotePunish extends JavaPlugin {
 
     /** Relit config.yml : les options nouvelles du jar y sont ajoutées, les valeurs du serveur ne changent pas. */
     public FileConfiguration loadSettings() {
-        settings = loadYaml("config.yml");
-        return settings;
+        return useSettings(loadYaml("config.yml"));
+    }
+
+    /** Le config.yml rendu par getConfig() à partir de maintenant. */
+    public FileConfiguration useSettings(YamlConfiguration loaded) {
+        settings = loaded;
+        return loaded;
     }
 
     /**

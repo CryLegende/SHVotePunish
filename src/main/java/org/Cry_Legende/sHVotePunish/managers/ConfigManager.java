@@ -1,19 +1,15 @@
 package org.Cry_Legende.sHVotePunish.managers;
 
+import org.Cry_Legende.socle.FichierConfig;
 import org.Cry_Legende.socle.NomsJeu;
 import org.Cry_Legende.sHVotePunish.SHVotePunish;
 import org.Cry_Legende.sHVotePunish.utils.Texte;
 import org.bukkit.Material;
-import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
 
-import java.io.File;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -57,7 +53,6 @@ public class ConfigManager {
     // Discord
     private volatile boolean webhookEnabled;
     private volatile String webhookUrl;
-    private volatile int webhookLastMessagesLimit;
     private volatile String webhookUsername;
     private volatile String webhookAvatarUrl;
     private volatile String webhookEmbedTitle;
@@ -74,20 +69,22 @@ public class ConfigManager {
     private volatile String noPermission;
     private volatile String cannotPunishSelf;
     private volatile String playerHasBypass;
-    private volatile String voteAlreadyInProgress;
     private volatile String voteStartConfirmation;
     private volatile String voteBroadcast;
     private volatile String voteSuccess;
     private volatile String voteFail;
     private volatile String adminIgnoreAdd;
     private volatile String adminIgnoreRemove;
-    private volatile String playerAlreadyPunished; // NOUVEAU
-    private volatile String adminUnpunish;         // NOUVEAU
+    private volatile String playerAlreadyPunished;
+    private volatile String adminUnpunish;
 
     // Logs
     private volatile String logVoteStart;
     private volatile String logPlayerVote;
     private volatile String logVoteEnd;
+    private volatile String logVoteVoters;
+    private volatile String logVoteSuccess;
+    private volatile String logVoteFailure;
 
     // Permissions
     private volatile String permUse;
@@ -102,74 +99,8 @@ public class ConfigManager {
 
     public void loadConfig() {
         this.config = plugin.loadSettings();
-        migrateMessages();
         this.messages = plugin.loadYaml("messages.yml");
         loadValues();
-    }
-
-    private File messagesFile() {
-        return new File(plugin.getDataFolder(), "messages.yml");
-    }
-
-    /**
-     * Les messages étaient dans la section messages de config.yml. Quand messages.yml n'existe pas encore, il est créé
-     * avec les textes du jar, puis chaque texte du serveur écrit dans config.yml le remplace : les textes en place sont
-     * gardés. config.yml n'est plus lu pour les messages ensuite.
-     */
-    private void migrateMessages() {
-        File file = messagesFile();
-        if (file.exists()) {
-            return;
-        }
-        plugin.saveResource("messages.yml", false);
-        ConfigurationSection legacy = config.getConfigurationSection("messages");
-        if (legacy == null) {
-            return;
-        }
-        try {
-            YamlConfiguration jar = YamlConfiguration.loadConfiguration(file);
-            List<String> lines = new ArrayList<>(Files.readAllLines(file.toPath(), StandardCharsets.UTF_8));
-            boolean changed = false;
-            for (String key : legacy.getKeys(false)) {
-                String text = legacy.getString(key);
-                if (text != null && !text.equals(jar.getString(key))) {
-                    setText(lines, key, text);
-                    changed = true;
-                }
-            }
-            if (changed) {
-                Files.write(file.toPath(), lines, StandardCharsets.UTF_8);
-                plugin.getLogger().info("Messages de config.yml repris dans messages.yml.");
-            }
-        } catch (IOException e) {
-            plugin.getLogger().warning("Messages de config.yml non repris dans messages.yml : " + e.getMessage());
-        }
-    }
-
-    /** Remplace le texte de la clé (sur plusieurs lignes ou non) par une valeur entre guillemets, ou l'ajoute. */
-    private static void setText(List<String> lines, String key, String text) {
-        String value = key + ": \"" + text.replace("\\", "\\\\").replace("\"", "\\\"")
-            .replace("\r", "\\r").replace("\n", "\\n").replace("\t", "\\t") + "\"";
-        int start = -1;
-        for (int i = 0; i < lines.size(); i++) {
-            if (lines.get(i).startsWith(key + ":")) {
-                start = i;
-                break;
-            }
-        }
-        if (start < 0) {
-            lines.add(value);
-            return;
-        }
-        int end = start + 1;
-        while (end < lines.size() && (lines.get(end).isEmpty() || Character.isWhitespace(lines.get(end).charAt(0)))) {
-            end++;
-        }
-        while (end > start + 1 && lines.get(end - 1).isBlank()) {
-            end--;
-        }
-        lines.subList(start, end).clear();
-        lines.add(start, value);
     }
 
     /**
@@ -178,19 +109,19 @@ public class ConfigManager {
      * @return null si tout est rechargé, sinon {fichier, erreur}
      */
     public String[] reload() {
-        File configFile = new File(plugin.getDataFolder(), "config.yml");
-        migrateMessages();
-        String name = configFile.getName();
-        YamlConfiguration newMessages = new YamlConfiguration();
+        String name = "config.yml";
+        YamlConfiguration newConfig;
+        YamlConfiguration newMessages;
         try {
-            new YamlConfiguration().load(configFile);
+            newConfig = FichierConfig.charger(plugin, name);
             name = "messages.yml";
-            newMessages.load(messagesFile());
+            newMessages = FichierConfig.charger(plugin, name);
         } catch (IOException | InvalidConfigurationException e) {
-            return new String[]{name, String.valueOf(e.getMessage()).replace("&", "").replaceAll("\\s+", " ").trim()};
+            Throwable clear = e instanceof InvalidConfigurationException && e.getCause() != null ? e.getCause() : e;
+            return new String[]{name, String.valueOf(clear.getMessage())};
         }
-        this.config = plugin.loadSettings();
-        this.messages = plugin.loadYaml("messages.yml");
+        this.config = plugin.useSettings(newConfig);
+        this.messages = newMessages;
         loadValues();
         return null;
     }
@@ -234,11 +165,16 @@ public class ConfigManager {
         voteMenuPlayerHeadLore = translateColors(config.getStringList("vote_menu.player_head_lore"));
         voteItemMaterial = material("vote_menu.vote_item.material", Material.GREEN_STAINED_GLASS_PANE);
         votedItemMaterial = material("vote_menu.voted_item.material", Material.LIME_DYE);
+        checkSlots("confirmation_menu", 27, "head_slot", "confirm_item.slot", "cancel_item.slot");
+        checkSlots("vote_menu", 36, "head_slot", "vote_slot");
 
         // Discord
         webhookEnabled = config.getBoolean("discord_webhook.enabled");
-        webhookUrl = config.getString("discord_webhook.url", "");
-        webhookLastMessagesLimit = config.getInt("discord_webhook.last_messages_limit", 10);
+        String url = config.getString("discord_webhook.url", "").strip();
+        webhookUrl = adresseReglee(url) ? url : null;
+        if (webhookEnabled && webhookUrl == null) {
+            plugin.getLogger().warning("config.yml, discord_webhook.url n'est pas réglée : aucun message ne part sur Discord.");
+        }
         webhookUsername = config.getString("discord_webhook.content.username", "Alerte VotePunish");
         webhookAvatarUrl = config.getString("discord_webhook.content.avatar_url", "");
         Map<?, ?> embed = premierEmbed();
@@ -256,7 +192,6 @@ public class ConfigManager {
         noPermission = prefix + translateColors(messages.getString("no_permission"));
         cannotPunishSelf = prefix + translateColors(messages.getString("cannot_punish_self"));
         playerHasBypass = prefix + translateColors(messages.getString("player_has_bypass"));
-        voteAlreadyInProgress = prefix + translateColors(messages.getString("vote_already_in_progress"));
         voteStartConfirmation = prefix + translateColors(messages.getString("vote_start_confirmation"));
         voteBroadcast = prefix + translateColors(messages.getString("vote_broadcast"));
         voteSuccess = prefix + translateColors(messages.getString("vote_success"));
@@ -270,12 +205,37 @@ public class ConfigManager {
         logVoteStart = messages.getString("log_vote_start");
         logPlayerVote = messages.getString("log_player_vote");
         logVoteEnd = messages.getString("log_vote_end");
+        logVoteVoters = messages.getString("log_vote_voters");
+        logVoteSuccess = messages.getString("log_vote_success");
+        logVoteFailure = messages.getString("log_vote_failure");
 
         // Permissions
         permUse = config.getString("permissions.use", "shvotepunish.use");
         permBypass = config.getString("permissions.bypass", "shvotepunish.bypass");
         permAdmin = config.getString("permissions.admin", "shvotepunish.admin");
         permEligibilityBypass = config.getString("permissions.eligibility_bypass", "thesearch.search.*");
+    }
+
+    /** Taille d'un menu lue dans config.yml : multiple de 9, de 9 à 54. */
+    int menuSize(String path, int def) {
+        return Math.max(9, Math.min(54, config.getInt(path, def) / 9 * 9));
+    }
+
+    /** Case d'un bouton lue dans config.yml ; une case hors du menu est ramenée dedans, et dite dans la console au chargement. */
+    int menuSlot(String path, int def, int size) {
+        int slot = config.getInt(path, def);
+        return slot >= 0 && slot < size ? slot : Math.min(def, size - 1);
+    }
+
+    private void checkSlots(String menu, int defSize, String... paths) {
+        int size = menuSize(menu + ".size", defSize);
+        for (String path : paths) {
+            int slot = config.getInt(menu + "." + path);
+            if (slot < 0 || slot >= size) {
+                plugin.getLogger().warning("config.yml, " + menu + "." + path + " : la case " + slot + " n'existe pas dans un menu de "
+                    + size + " cases (0 à " + (size - 1) + ").");
+            }
+        }
     }
 
     /** Matériau lu dans config.yml (nom du jeu ou ancien nom), celui donné si l'option manque ou est inconnue. */
@@ -389,16 +349,19 @@ public class ConfigManager {
     }
 
     // Discord
+    /** Les envois sur Discord sont voulus et leur adresse est réglée. */
     public boolean isWebhookEnabled() {
-        return webhookEnabled;
+        return webhookEnabled && webhookUrl != null;
     }
 
+    /** L'adresse du webhook, null tant qu'elle n'est pas réglée. */
     public String getWebhookUrl() {
         return webhookUrl;
     }
 
-    public int getWebhookLastMessagesLimit() {
-        return webhookLastMessagesLimit;
+    /** Une vraie adresse de webhook, pas l'exemple du fichier livré. */
+    static boolean adresseReglee(String url) {
+        return url.startsWith("https://") && !url.contains("CHANGE_ME") && !url.contains("VOTRE_URL");
     }
 
     public String getWebhookUsername() {
@@ -438,28 +401,12 @@ public class ConfigManager {
     }
 
     // Messages
-    public String getPrefix() {
-        return prefix;
-    }
-
     public String getPlayerNotFoundMessage() {
         return playerNotFound;
     }
 
     public String getNoPermissionMessage() {
         return noPermission;
-    }
-
-    public String getCannotPunishSelfMessage() {
-        return cannotPunishSelf;
-    }
-
-    public String getPlayerHasBypassMessage() {
-        return playerHasBypass;
-    }
-
-    public String getVoteAlreadyInProgressMessage() {
-        return voteAlreadyInProgress;
     }
 
     public String getVoteStartConfirmationMessage() {
@@ -486,13 +433,9 @@ public class ConfigManager {
         return adminIgnoreRemove;
     }
 
-    public String getPlayerAlreadyPunishedMessage() {
-        return playerAlreadyPunished;
-    } // NOUVEAU
-
     public String getAdminUnpunishMessage() {
         return adminUnpunish;
-    }                 // NOUVEAU
+    }
 
     // Logs
     public String getLogVoteStart() {
@@ -503,8 +446,9 @@ public class ConfigManager {
         return logPlayerVote;
     }
 
-    public String getLogVoteEnd() {
-        return logVoteEnd;
+    /** La ligne de journal d'un vote terminé, {outcome} et la liste des votants compris. */
+    public String getLogVoteEnd(boolean success, String voters) {
+        return logVoteEnd.replace("{outcome}", success ? logVoteSuccess : logVoteFailure) + logVoteVoters.replace("{voters}", voters);
     }
 
     // Permissions

@@ -81,7 +81,7 @@ plugins/SHVotePunish/
 └── <a href="src/main/resources/messages.yml">messages.yml</a>
 </pre>
 
-Le début, la participation et le résultat de chaque vote sont écrits dans le fichier `votes` du dossier `SHVotePunish` de SHLogs (`plugins/SHLogs/`), avec les lignes `log_*` de la section `messages`. Sans SHLogs, elles passent dans la console.
+Le début, la participation et le résultat de chaque vote sont écrits dans le fichier `votes` du dossier `SHVotePunish` de SHLogs (`plugins/SHLogs/`), avec les textes `log_*` de `messages.yml`. Sans SHLogs, elles passent dans la console.
 
 ## Compilation
 

@@ -2,11 +2,15 @@ package org.Cry_Legende.sHVotePunish.data;
 
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.logging.Logger;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -29,6 +33,17 @@ class PunishedTest {
         assertFalse(Storage.stillProtected(NOW, 0, NOW));
         assertTrue(Storage.stillProtected(0L, -1, NOW));
         assertFalse(Storage.stillProtected(0L, 7, NOW));
+    }
+
+    @Test
+    void theFileIsReplacedInOneGo(@TempDir Path folder) throws Exception {
+        Path file = folder.resolve("punished_players.yml");
+        Files.writeString(file, "ancien");
+        Storage.replace(file, "nouveau é");
+        assertEquals("nouveau é", Files.readString(file));
+        try (Stream<Path> left = Files.list(folder)) {
+            assertEquals(List.of(file), left.toList(), "le fichier temporaire ne reste pas");
+        }
     }
 
     @Test

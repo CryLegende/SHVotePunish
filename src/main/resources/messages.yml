@@ -34,9 +34,10 @@ admin_ignore_remove: "&7&l« &a&lSGuard &8&l» &7Les votes de &e{player}&7 seron
 log_vote_start: "[VOTE START] Initiator: {initiator}, Target: {target}"
 log_player_vote: "[PLAYER VOTE] Voter: {voter}, Target: {target}"
 log_vote_end: "[VOTE END] Target: {target}, Outcome: {outcome}, Votes: {current}/{required}"
-
-
-# --- /votepunish et /shvotepunish ---
+# Mots mis à la place de {outcome}, et liste des votants ajoutée au bout de cette ligne.
+log_vote_success: "SUCCESS"
+log_vote_failure: "FAILURE"
+log_vote_voters: " | Votants: [{voters}]"
 
 # --- Garde-fous (section protections de config.yml) ---
 refus_staff_connecte: "&7&l« &6&lSGuard &8&l» &7Un membre du &6staff &7est connecté : signalez le joueur avec [/signaler <pseudo>]."

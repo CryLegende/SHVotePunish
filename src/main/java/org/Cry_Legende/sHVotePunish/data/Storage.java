@@ -1,19 +1,24 @@
 package org.Cry_Legende.sHVotePunish.data;
 
-import java.util.logging.Logger;
-import java.util.HashMap;
-import java.util.Map;
 import org.Cry_Legende.sHVotePunish.SHVotePunish;
+import org.bukkit.Bukkit;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.logging.Level;
+import java.util.logging.Logger;
 import java.util.stream.Collectors;
 
 /**
@@ -34,6 +39,8 @@ public class Storage {
     // Ensembles sûrs entre fils.
     private final Set<UUID> ignoredPlayers = ConcurrentHashMap.newKeySet();
     private final Map<UUID, Long> punishedPlayers = new ConcurrentHashMap<>(); // date de la sanction, 0 si inconnue
+    /** Fichier à écrire -> son contenu, tant que le fil asynchrone ne l'a pas fait. */
+    private final Map<File, String> toWrite = new ConcurrentHashMap<>();
 
     public Storage(SHVotePunish plugin) {
         this.plugin = plugin;
@@ -61,7 +68,7 @@ public class Storage {
         }
         ignoredConfig = YamlConfiguration.loadConfiguration(ignoredFile);
 
-        // NOUVEAU: Fichier pour les joueurs déjà sanctionnés
+        // Fichier pour les joueurs déjà sanctionnés
         punishedFile = new File(plugin.getDataFolder(), "punished_players.yml");
         if (!punishedFile.exists()) {
             try {
@@ -131,35 +138,55 @@ public class Storage {
     /**
      * Sauvegarde la liste des joueurs ignorés dans le fichier.
      */
-    private void saveIgnored() {
+    private synchronized void saveIgnored() {
         List<String> ignoredUuidsAsString = ignoredPlayers.stream()
             .map(UUID::toString)
             .collect(Collectors.toList());
 
         ignoredConfig.set("ignored-players", ignoredUuidsAsString);
-        try {
-            ignoredConfig.save(ignoredFile);
-        } catch (IOException e) {
-            plugin.getLogger().log(Level.SEVERE, "Impossible de sauvegarder les données dans ignored_players.yml", e);
-        }
+        save(ignoredFile, ignoredConfig);
     }
 
     private synchronized void savePunished() {
         writePunished(punishedConfig, punishedPlayers);
-        try {
-            punishedConfig.save(punishedFile);
-        } catch (IOException e) {
-            plugin.getLogger().log(Level.SEVERE, "Impossible de sauvegarder les données dans punished_players.yml", e);
+        save(punishedFile, punishedConfig);
+    }
+
+    /** L'écriture se fait hors du fil du jeu ; le dernier contenu demandé est toujours celui qui reste. */
+    private void save(File file, FileConfiguration content) {
+        toWrite.put(file, content.saveToString());
+        if (plugin.isEnabled()) {
+            Bukkit.getScheduler().runTaskAsynchronously(plugin, this::flush);
+        } else {
+            flush();
         }
+    }
+
+    /** Écrit ce qui attend. Appelé aussi à l'arrêt du plugin : rien ne se perd. */
+    public void flush() {
+        synchronized (toWrite) {
+            for (File file : List.copyOf(toWrite.keySet())) {
+                String content = toWrite.remove(file);
+                if (content == null) continue;
+                try {
+                    replace(file.toPath(), content);
+                } catch (IOException e) {
+                    plugin.getLogger().log(Level.SEVERE, "Impossible de sauvegarder les données dans " + file.getName(), e);
+                }
+            }
+        }
+    }
+
+    /** Écrit à côté puis met à la place : un arrêt brutal laisse l'ancien fichier ou le nouveau, jamais un fichier coupé. */
+    static void replace(Path file, String content) throws IOException {
+        Path next = file.resolveSibling(file.getFileName() + ".tmp");
+        Files.writeString(next, content, StandardCharsets.UTF_8);
+        Files.move(next, file, StandardCopyOption.REPLACE_EXISTING);
     }
 
     // --- Gestion des joueurs ignorés ---
 
     public void addIgnoredPlayer(UUID uuid) {
-        addIgnoredPlayer(uuid, null);
-    }
-
-    public void addIgnoredPlayer(UUID uuid, String name) {
         if (ignoredPlayers.add(uuid)) {
             saveIgnored();
         }
@@ -194,10 +221,6 @@ public class Storage {
      * @param uuid L'UUID du joueur à ajouter.
      */
     public void addPunishedPlayer(UUID uuid) {
-        addPunishedPlayer(uuid, null);
-    }
-
-    public void addPunishedPlayer(UUID uuid, String name) {
         punishedPlayers.put(uuid, System.currentTimeMillis());
         savePunished();
     }
