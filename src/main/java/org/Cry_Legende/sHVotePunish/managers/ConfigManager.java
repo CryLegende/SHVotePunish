@@ -1,6 +1,6 @@
 package org.Cry_Legende.sHVotePunish.managers;
 
-import org.Cry_Legende.sHVotePunish.NomsJeu;
+import org.Cry_Legende.socle.NomsJeu;
 import org.Cry_Legende.sHVotePunish.SHVotePunish;
 import org.Cry_Legende.sHVotePunish.utils.Texte;
 import org.bukkit.Material;

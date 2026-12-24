@@ -8,6 +8,8 @@ import org.Cry_Legende.sHVotePunish.listeners.PlayerListener;
 import org.Cry_Legende.sHVotePunish.managers.ConfigManager;
 import org.Cry_Legende.sHVotePunish.managers.VoteManager;
 import net.milkbowl.vault.permission.Permission;
+import org.Cry_Legende.socle.FichierConfig;
+import org.Cry_Legende.socle.Socle;
 import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -40,6 +42,7 @@ public final class SHVotePunish extends JavaPlugin {
 
     @Override
     public void onEnable() {
+        Socle.demarrer(this);
         instance = this;
 
         // 1. Initialiser les gestionnaires
