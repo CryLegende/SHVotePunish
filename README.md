@@ -49,7 +49,7 @@ Après un vote réussi, le joueur ne peut pas être visé de nouveau pendant `pr
 | `/shvotepunish unignore <joueur>` | — | Autorise de nouveau le joueur à participer aux votes. | `shvotepunish.admin.unignore` |
 | `/shvotepunish unpunish <joueur>` | — | Permet de nouveau un vote contre un joueur déjà sanctionné. | `shvotepunish.admin.unpunish` |
 | `/shvotepunish list <ignored\|punished> [page]` | — | Liste les joueurs interdits de vote, ou déjà sanctionnés par un vote. | `shvotepunish.admin.list` |
-| `/shvotepunish info <joueur>` | — | Dit pourquoi un joueur ne peut pas lancer, voter ou être visé. | `shvotepunish.admin.info` |
+| `/shvotepunish info <joueur>` | — | Dit si un joueur est interdit de vote ou déjà sanctionné par un vote, et ses permissions pour voter et pour ne pas être visé. | `shvotepunish.admin.info` |
 | `/shvotepunish reload` | — | Relit `config.yml` et `messages.yml` ; un fichier illisible ne change rien, un vote en cours garde ses réglages, les listes ne sont jamais touchées. | `shvotepunish.admin.reload` |
 
 Les formes `/votepunish ignore|unignore|unpunish <joueur>` marchent aussi, avec les mêmes droits. Les sous-commandes de `/shvotepunish` marchent aussi depuis la console.

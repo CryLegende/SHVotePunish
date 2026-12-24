@@ -12,7 +12,7 @@
 #   /shvotepunish unignore <joueur>  Autorise de nouveau le joueur à participer aux votes.
 #   /shvotepunish unpunish <joueur>  Permet de nouveau un vote contre un joueur déjà sanctionné.
 #   /shvotepunish list <ignored|punished>   Liste les joueurs interdits de vote, ou déjà sanctionnés par un vote.
-#   /shvotepunish info <joueur>      Dit pourquoi un joueur ne peut pas lancer, voter ou être visé.
+#   /shvotepunish info <joueur>      Dit si un joueur est interdit de vote ou déjà sanctionné, et ses permissions.
 #   /shvotepunish reload             Relit config.yml et messages.yml (un fichier illisible ne change rien ; un vote en
 #                                    cours garde ses réglages ; les listes ne sont jamais
 #                                    touchées).
