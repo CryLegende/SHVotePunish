@@ -73,6 +73,10 @@ public class VotePunishCommand implements CommandExecutor {
         }
 
         Player target = Bukkit.getPlayerExact(args[0]);
+        if (target != null && !player.canSee(target)) {
+            // Un membre du staff invisible reçoit la réponse d'un absent : « immunisé » dirait qu'il est là
+            target = null;
+        }
         if (target == null) {
             // Cible partie pendant son vote : il se rejoint encore par son pseudo
             VoteManager.ActiveVote pending = voteManager.findVote(args[0]);
@@ -84,8 +88,6 @@ public class VotePunishCommand implements CommandExecutor {
             return true;
         }
 
-        // --- CORRECTION DE LA LOGIQUE ---
-        // 5. Vérifier si un vote est déjà en cours
         if (voteManager.isVoteInProgress(target.getUniqueId())) {
             // Un vote est en cours, on ouvre le menu de participation pour le joueur.
             VoteManager.ActiveVote existingVote = voteManager.getActiveVote(target.getUniqueId());

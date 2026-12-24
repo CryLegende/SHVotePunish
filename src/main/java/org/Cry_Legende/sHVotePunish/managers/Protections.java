@@ -6,9 +6,11 @@ import org.bukkit.Statistic;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.entity.Player;
 
+import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.util.ArrayDeque;
 import java.util.Deque;
+import java.util.HexFormat;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -131,6 +133,15 @@ public final class Protections {
 
     private static String ip(Player joueur) {
         InetSocketAddress adresse = joueur.getAddress();
-        return adresse == null || adresse.getAddress() == null ? null : adresse.getAddress().getHostAddress();
+        return adresse == null || adresse.getAddress() == null ? null : foyer(adresse.getAddress());
+    }
+
+    /**
+     * Ce qui désigne une même connexion internet : l'adresse en IPv4 ; en IPv6 ses 64 premiers bits, le reste changeant d'un
+     * appareil à l'autre et d'un jour à l'autre chez un même abonné.
+     */
+    static String foyer(InetAddress adresse) {
+        byte[] octets = adresse.getAddress();
+        return octets.length == 4 ? adresse.getHostAddress() : HexFormat.of().formatHex(octets, 0, 8);
     }
 }

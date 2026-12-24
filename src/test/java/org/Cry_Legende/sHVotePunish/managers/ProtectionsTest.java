@@ -2,11 +2,15 @@ package org.Cry_Legende.sHVotePunish.managers;
 
 import org.junit.jupiter.api.Test;
 
+import java.net.InetAddress;
 import java.util.ArrayDeque;
 import java.util.Deque;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ProtectionsTest {
 
@@ -45,6 +49,32 @@ class ProtectionsTest {
     void zeroCapMeansNoLimit() {
         Deque<Long> many = faits(NOW - 5 * HOUR, NOW - 4 * HOUR, NOW - 3 * HOUR, NOW - 2 * HOUR, NOW - HOUR);
         assertNull(Protections.refusDelais(many, NOW, 10 * MINUTE, 0));
+    }
+
+    /** En IPv6, deux appareils d'un même foyer (ou le même appareil le lendemain) n'ont que leurs 64 premiers bits en commun. */
+    @Test
+    void sameHomeIsOneAddress() throws Exception {
+        assertEquals("203.0.113.7", Protections.foyer(InetAddress.getByName("203.0.113.7")));
+        String home = Protections.foyer(InetAddress.getByName("2001:db8:1:2:aaaa:bbbb:cccc:1"));
+        assertEquals(home, Protections.foyer(InetAddress.getByName("2001:db8:1:2:1234:5678:9abc:def0")));
+        assertNotEquals(home, Protections.foyer(InetAddress.getByName("2001:db8:1:3:aaaa:bbbb:cccc:1")));
+    }
+
+    /** Celui qui lance un vote compte pour une voix : il ne suffit jamais. */
+    @Test
+    void oneVoiceNeverPunishes() {
+        assertEquals(3, VoteManager.requiredVotes("FIXED", 3, 50));
+        assertEquals(2, VoteManager.requiredVotes("FIXED", 1, 50));
+        assertEquals(2, VoteManager.requiredVotes("PERCENTAGE", 50, 2));
+        assertEquals(13, VoteManager.requiredVotes("PERCENTAGE", 50, 25));
+    }
+
+    @Test
+    void theShippedWebhookIsNotAnAddress() {
+        assertTrue(ConfigManager.adresseReglee("https://discord.com/api/webhooks/1/abc"));
+        for (String url : new String[]{"", "https://discord.com/api/webhooks/ID/CHANGE_ME", "VOTRE_URL", "discord.com/api"}) {
+            assertFalse(ConfigManager.adresseReglee(url), url);
+        }
     }
 
     @Test

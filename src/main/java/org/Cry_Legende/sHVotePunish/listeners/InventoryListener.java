@@ -48,6 +48,17 @@ public class InventoryListener implements Listener {
             ItemStack clickedItem = event.getCurrentItem();
             if (clickedItem == null || clickedItem.getItemMeta() == null) return;
             PersistentDataContainer container = clickedItem.getItemMeta().getPersistentDataContainer();
+            if (!container.has(GUIManager.CONFIRM_BUTTON_KEY, PersistentDataType.STRING)
+                && !container.has(GUIManager.VOTE_BUTTON_KEY, PersistentDataType.STRING)) {
+                return;
+            }
+            // Le menu a pu rester ouvert : grade perdu ou participation interdite entre-temps
+            if (!plugin.hasPermission(player, plugin.getConfigManager().getUsePermission())
+                || plugin.getStorage().isPlayerIgnored(player.getUniqueId())) {
+                player.sendMessage(plugin.getConfigManager().get("not_allowed_to_vote"));
+                player.closeInventory();
+                return;
+            }
 
             // Gestion du clic dans le menu de confirmation
             if (holder instanceof ConfirmationGUIHolder) {
@@ -80,6 +91,8 @@ public class InventoryListener implements Listener {
                     if (voteManager.startVote(player.getUniqueId(), player.getName(), target)) {
                         plugin.getProtections().noterLancement(player.getUniqueId());
                         plugin.getProtections().noterIpInitiateur(player, voteManager.getActiveVote(targetId));
+                    } else {
+                        player.sendMessage(plugin.getConfigManager().get("vote_already_in_progress"));
                     }
                 }
             }
