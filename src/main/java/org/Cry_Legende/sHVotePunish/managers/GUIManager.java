@@ -3,6 +3,7 @@ package org.Cry_Legende.sHVotePunish.managers;
 import org.Cry_Legende.sHVotePunish.SHVotePunish;
 import org.Cry_Legende.sHVotePunish.utils.PlayerHeads;
 import org.Cry_Legende.sHVotePunish.utils.Texte;
+import org.Cry_Legende.socle.Voile;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
@@ -96,6 +97,7 @@ public class GUIManager {
 
         updateVoteMenu(player, inv, vote); // Remplit les items pour ce joueur spécifique
 
+        Voile.montrer(player);
         player.openInventory(inv);
         vote.addViewer(player.getUniqueId());
     }
@@ -125,7 +127,8 @@ public class GUIManager {
             ItemStack alreadyVotedItem = createGuiItem(configManager.getVotedItemMaterial(),
                 configManager.menuText("vote_menu.voted_item.name", "&a&lVous avez voté !", target),
                 configManager.menuLines("vote_menu.voted_item.lore", target));
-            inv.setItem(voteSlot, alreadyVotedItem);
+            // le bouton garde son image et se voile : il a servi
+            inv.setItem(voteSlot, Voile.poser(viewer, alreadyVotedItem, Material.LIME_DYE));
         } else {
             ItemStack voteYesItem = createGuiItem(configManager.getVoteItemMaterial(),
                 configManager.menuText("vote_menu.vote_item.name", "&a&lVOTER OUI", target),

@@ -85,7 +85,8 @@ vote_menu:
   # Tête du joueur visé : case et nom ({player})
   head_slot: 13
   head_name: "&eInformations sur {player}"
-  # Case du bouton de vote : vote_item tant que le joueur n'a pas voté, voted_item ensuite ({player} = joueur visé)
+  # Case du bouton de vote : vote_item tant que le joueur n'a pas voté, voted_item ensuite, voilé de blanc comme une perle de
+  # l'End qui se recharge ({player} = joueur visé)
   vote_slot: 22
   vote_item:
     material: "GREEN_STAINED_GLASS_PANE"
@@ -93,7 +94,7 @@ vote_menu:
     lore:
       - "&7Cliquez pour voter contre &e{player}"
   voted_item:
-    material: "LIME_DYE"
+    material: "GREEN_STAINED_GLASS_PANE"
     name: "&a&lVous avez voté !"
     lore:
       - "&7Votre vote a été enregistré."

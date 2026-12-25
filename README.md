@@ -20,6 +20,8 @@ Utilisé sur : **Opale**.
 
 Une cible qui se déconnecte n'arrête pas le vote : il continue jusqu'à son terme (sanction à trois voix, sinon il expire), `/votepunish <pseudo>` l'ouvre toujours, et un échec ne pénalise pas celui qui l'a lancé. Lancer un nouveau vote contre un absent reste refusé.
 
+Une fois le vote donné, le bouton garde son image et se voile de blanc. Un jeu qui ne dessine pas ce voile montre une teinture verte.
+
 ## Garde-fous
 
 Section `protections` du `config.yml` :
